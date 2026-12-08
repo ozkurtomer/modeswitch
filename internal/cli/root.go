@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -24,6 +25,32 @@ var (
 	Commit  = "none"
 	Date    = "unknown"
 )
+
+func init() {
+	// `go install ...@vX.Y.Z` builds carry their version in the build info.
+	if Version != "dev" {
+		return
+	}
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return
+	}
+	if v := info.Main.Version; v != "" && v != "(devel)" {
+		Version = strings.TrimPrefix(v, "v")
+	}
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			if Commit == "none" && len(s.Value) >= 7 {
+				Commit = s.Value[:7]
+			}
+		case "vcs.time":
+			if Date == "unknown" {
+				Date = s.Value
+			}
+		}
+	}
+}
 
 // ExitError carries a process exit code without printing anything extra.
 type ExitError struct{ Code int }

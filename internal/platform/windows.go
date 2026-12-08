@@ -15,7 +15,7 @@ type windows struct {
 }
 
 // New returns the backend for the current OS.
-func New(opts Options) Platform { return &windows{opts: opts, run: execRun} }
+func New(opts Options) Platform { return &windows{opts: opts.withDefaults(), run: execRun} }
 
 func (w *windows) Name() string { return "Windows" }
 

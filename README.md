@@ -105,6 +105,9 @@ $ modeswitch chill --dry-run
 | 🐹 **Go** (any OS, 1.22+) | `go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest` |
 | 📦 **Binaries** | Download from [Releases](https://github.com/ozkurtomer/modeswitch/releases/latest) — macOS, Linux, Windows · amd64 & arm64 |
 
+> **Note for Homebrew users:** the binary isn't notarized yet, so if macOS blocks the first run, allow it once with
+> `xattr -d com.apple.quarantine "$(which modeswitch)"`. The curl installer doesn't need this.
+
 Then enable tab completion for your mode names (optional):
 
 ```bash

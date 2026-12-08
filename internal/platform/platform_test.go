@@ -76,3 +76,14 @@ func TestMacDNDFromAssertions(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestOptionDefaults(t *testing.T) {
+	o := Options{}.withDefaults()
+	if o.MacDNDOnShortcut != "modeswitch-dnd-on" || o.MacDNDOffShortcut != "modeswitch-dnd-off" {
+		t.Fatalf("defaults: %+v", o)
+	}
+	o = Options{MacDNDOnShortcut: "x"}.withDefaults()
+	if o.MacDNDOnShortcut != "x" {
+		t.Fatal("explicit value overwritten")
+	}
+}

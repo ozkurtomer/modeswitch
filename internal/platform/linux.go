@@ -20,7 +20,7 @@ type linux struct {
 }
 
 // New returns the backend for the current OS.
-func New(opts Options) Platform { return &linux{opts: opts, run: execRun} }
+func New(opts Options) Platform { return &linux{opts: opts.withDefaults(), run: execRun} }
 
 func (l *linux) Name() string {
 	if de := os.Getenv("XDG_CURRENT_DESKTOP"); de != "" {

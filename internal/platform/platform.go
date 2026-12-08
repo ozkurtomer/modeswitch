@@ -56,6 +56,17 @@ type Options struct {
 	MacDNDOffShortcut string
 }
 
+// withDefaults fills in option values that were left empty.
+func (o Options) withDefaults() Options {
+	if o.MacDNDOnShortcut == "" {
+		o.MacDNDOnShortcut = "modeswitch-dnd-on"
+	}
+	if o.MacDNDOffShortcut == "" {
+		o.MacDNDOffShortcut = "modeswitch-dnd-off"
+	}
+	return o
+}
+
 // SameApp compares two application names loosely: case-insensitive and
 // ignoring ".exe" / ".app" suffixes. Linux truncates process names to 15
 // characters, so prefixes of that length also match.

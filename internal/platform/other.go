@@ -15,7 +15,7 @@ type generic struct {
 }
 
 // New returns the backend for the current OS.
-func New(opts Options) Platform { return &generic{opts: opts, run: execRun} }
+func New(opts Options) Platform { return &generic{opts: opts.withDefaults(), run: execRun} }
 
 func (g *generic) Name() string { return "generic Unix" }
 

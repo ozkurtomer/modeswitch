@@ -18,7 +18,7 @@ type darwin struct {
 }
 
 // New returns the backend for the current OS.
-func New(opts Options) Platform { return &darwin{opts: opts, run: execRun} }
+func New(opts Options) Platform { return &darwin{opts: opts.withDefaults(), run: execRun} }
 
 func (d *darwin) Name() string { return "macOS" }
 
