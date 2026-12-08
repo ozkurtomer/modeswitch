@@ -151,6 +151,7 @@ browser = ""                  # "" = system default, or "Firefox", "Google Chrom
 quit_grace_seconds = 5        # time apps get to close (and ask you to save)
 force_quit = false            # kill apps that ignore the request? off by default
 command_timeout_seconds = 60
+notify = true                 # desktop notification after each switch
 
 # Shared rules — other profiles inherit them with `extends`
 [profiles.calm]
@@ -204,6 +205,14 @@ urls = ["https://www.youtube.com"]
 | `on_exit` | [string] | Shell commands to run when leaving the mode |
 | `os.<darwin\|linux\|windows>` | table | Per-OS replacement for `launch`, `quit`, `urls`, `run`, `on_exit` |
 
+**Hook environment:** `run` and `on_exit` commands receive `MODESWITCH_MODE` (the mode being entered),
+`MODESWITCH_FROM` (the mode being left) and `MODESWITCH_ACTION` (`enter`, `exit` or `back`), so one
+script can serve every mode:
+
+```toml
+run = ["~/bin/mode-hook.sh"]   # e.g. case "$MODESWITCH_MODE" in work) ... ;; esac
+```
+
 **Inheritance rules:** child lists are appended to the parent's; a child's `quit` removes the same app from an inherited `launch` (and vice-versa); an explicitly empty list (`urls = []`) clears what was inherited.
 
 **App names per OS:**
@@ -218,6 +227,8 @@ urls = ["https://www.youtube.com"]
 |---|---|
 | `modeswitch <mode>` | Switch to a mode (alias: `modeswitch switch <mode>`) |
 | `modeswitch <mode> --dry-run` | Show the plan, change nothing |
+| `modeswitch <mode> --skip urls,hooks` | Switch, but leave out some step types (`apps`, `launch`, `quit`, `urls`, `dnd`, `run`, `on_exit`, `hooks`) |
+| `modeswitch <mode> --only dnd` | Run only the given step types |
 | `modeswitch back` | Undo the last switch (aliases: `undo`, `prev`), supports `--dry-run` |
 | `modeswitch status` | Active mode, duration, what changed, where `back` goes |
 | `modeswitch status --short` | Just `💼 work` — perfect for your prompt, tmux, SketchyBar or Waybar |
@@ -225,6 +236,7 @@ urls = ["https://www.youtube.com"]
 | `modeswitch list` | All modes, the active one marked with `●` |
 | `modeswitch init` | Generate a config from your running apps (`--print`, `--force`, `--yes`) |
 | `modeswitch edit` | Open the config in `$EDITOR` and validate it |
+| `modeswitch check` | Validate the config and show what every mode resolves to (great in dotfiles CI) |
 | `modeswitch doctor` | Check what's supported on this machine and how to fix the rest |
 
 Typos are forgiven: `modeswitch wrk` → *did you mean "work"?*
@@ -243,6 +255,7 @@ which apps **modeswitch** launched, which ones it closed and what the DND state 
 5. re-runs the previous mode's `run` hooks if its `on_exit` hooks had stopped something.
 
 Up to 20 switches are remembered, so you can step back several times. The state file is plain JSON and safe to delete.
+A small lock file prevents two switches (say, a cron job and you) from running at the same time.
 
 ## Platform support
 
@@ -253,6 +266,7 @@ Up to 20 switches are remembered, so you can step back several times. The state 
 | Open URLs | ✅ | ✅ `xdg-open` | ✅ |
 | Do Not Disturb | ✅ via Shortcuts¹ | ✅ GNOME / dunst | ⚠️ use a `run` hook² |
 | Shell hooks | ✅ `$SHELL` | ✅ `$SHELL` | ✅ `cmd` / PowerShell |
+| Notifications | ✅ Notification Center | ✅ `notify-send` | ✅ balloon tip |
 | `init` app scan | ✅ | ✅ | ✅ |
 
 ¹ macOS has no public Focus API. Create two one-action shortcuts in **Shortcuts.app** named

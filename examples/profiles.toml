@@ -6,6 +6,7 @@ browser = ""                  # "" = system default, or "Firefox", "Google Chrom
 quit_grace_seconds = 5        # apps get this long to close (and ask to save your work)
 force_quit = false            # never kill apps unless you opt in
 command_timeout_seconds = 60  # per run / on_exit command
+notify = true                 # desktop notification after each switch
 # shell = "zsh"               # defaults to $SHELL (Unix) or cmd (Windows; "powershell" works too)
 
 # macOS: Focus / Do Not Disturb is toggled with two Shortcuts you create once.
