@@ -3,8 +3,10 @@ package platform
 import (
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -76,6 +78,48 @@ func macDNDFromAssertions(data []byte) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// parseInts reads n comma/space separated integers ("0, 0, 1728, 1117").
+func parseInts(s string, n int) ([]int, error) {
+	fields := strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
+	if len(fields) < n {
+		return nil, fmt.Errorf("unexpected output %q", s)
+	}
+	out := make([]int, n)
+	for i := 0; i < n; i++ {
+		v, err := strconv.Atoi(strings.TrimSpace(fields[i]))
+		if err != nil {
+			return nil, fmt.Errorf("unexpected output %q", s)
+		}
+		out[i] = v
+	}
+	return out, nil
+}
+
+// parseWmctrlWorkArea reads the work area of the current desktop from
+// `wmctrl -d` ("0  * DG: 3840x2160  VP: 0,0  WA: 0,27 3840x2133  Desktop 1").
+func parseWmctrlWorkArea(out string) (x, y, w, h int, err error) {
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[1] != "*" {
+			continue
+		}
+		for i := 0; i+2 < len(f); i++ {
+			if f[i] == "WA:" {
+				xy := strings.Split(f[i+1], ",")
+				wh := strings.Split(f[i+2], "x")
+				if len(xy) == 2 && len(wh) == 2 {
+					x, _ = strconv.Atoi(xy[0])
+					y, _ = strconv.Atoi(xy[1])
+					w, _ = strconv.Atoi(wh[0])
+					h, err = strconv.Atoi(wh[1])
+					return
+				}
+			}
+		}
+	}
+	return 0, 0, 0, 0, fmt.Errorf("could not read the work area from wmctrl -d")
 }
 
 // noiseProcesses are hidden from `init` / `RunningApps` on Linux because

@@ -101,6 +101,32 @@ func (w *windows) Shell(ctx context.Context, command string, env []string) (stri
 	}
 }
 
+// PlaceWindow moves the main window of the app's process with user32.
+func (w *windows) PlaceWindow(ctx context.Context, app string, r Rect) error {
+	name := strings.TrimSuffix(strings.TrimSuffix(app, ".exe"), ".EXE")
+	script := fmt.Sprintf(`Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class MSWin { [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }
+"@
+$a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$p = Get-Process -Name '%s' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $p) { 'nowindow'; exit }
+[void][MSWin]::ShowWindow($p.MainWindowHandle, 9)
+$x = $a.X + [int](%f * $a.Width); $y = $a.Y + [int](%f * $a.Height)
+[void][MSWin]::MoveWindow($p.MainWindowHandle, $x, $y, [int](%f * $a.Width), [int](%f * $a.Height), $true)
+'ok'`, strings.ReplaceAll(name, "'", "''"), r.X, r.Y, r.W, r.H)
+	out, err := w.run(ctx, "powershell", "-NoProfile", "-Command", script)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(out) == "nowindow" {
+		return ErrNoWindow
+	}
+	return nil
+}
+
 // Notify uses a balloon tip from Windows Forms (no extra modules needed).
 func (w *windows) Notify(ctx context.Context, title, body string) error {
 	esc := func(s string) string { return strings.ReplaceAll(s, "'", "''") }

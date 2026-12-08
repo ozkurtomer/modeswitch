@@ -97,6 +97,10 @@ func (f *Fake) Shell(ctx context.Context, command string, env []string) (string,
 	return f.Outputs[command], err
 }
 
+func (f *Fake) PlaceWindow(ctx context.Context, app string, r Rect) error {
+	return f.record(fmt.Sprintf("place:%s:%.2f,%.2f,%.2f,%.2f", app, r.X, r.Y, r.W, r.H))
+}
+
 func (f *Fake) Notify(ctx context.Context, title, body string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

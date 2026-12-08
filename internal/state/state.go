@@ -27,6 +27,22 @@ type Snapshot struct {
 	Launched []string `json:"launched,omitempty"`
 	// Quit are apps that were running and were closed by us.
 	Quit []string `json:"quit,omitempty"`
+	// SlackBefore is the Slack status before this mode changed it.
+	SlackBefore *SlackStatus `json:"slack_before,omitempty"`
+	// Until is set for timed modes (`--for 50m`); the mode is rolled back
+	// automatically once it passes.
+	Until *time.Time `json:"until,omitempty"`
+	// Trigger records what activated the mode: "", "schedule", "calendar".
+	Trigger string `json:"trigger,omitempty"`
+	// TriggerID identifies the schedule entry / calendar event.
+	TriggerID string `json:"trigger_id,omitempty"`
+}
+
+// SlackStatus is a saved Slack profile status.
+type SlackStatus struct {
+	Text       string `json:"text"`
+	Emoji      string `json:"emoji"`
+	Expiration int64  `json:"expiration,omitempty"`
 }
 
 // State is the full on-disk document.

@@ -11,10 +11,13 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/ozkurtomer/modeswitch/internal/config"
+	"github.com/ozkurtomer/modeswitch/internal/daemon"
 	"github.com/ozkurtomer/modeswitch/internal/engine"
 	"github.com/ozkurtomer/modeswitch/internal/platform"
+	"github.com/ozkurtomer/modeswitch/internal/slack"
 	"github.com/ozkurtomer/modeswitch/internal/state"
 	"github.com/ozkurtomer/modeswitch/internal/ui"
 )
@@ -63,6 +66,11 @@ type app struct {
 	noColor    bool
 	dryRun     bool
 	only, skip []string
+	forDur     time.Duration
+	detach     bool
+	trigger    string
+	triggerID  string
+	until      *time.Time
 
 	out *ui.Printer
 }
@@ -102,6 +110,10 @@ profile file. Every change is recorded, so ` + "`modeswitch back`" + ` undoes it
 		ValidArgsFunction: a.completeModes,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
+				// `modeswitch` alone opens the picker in a terminal.
+				if term.IsTerminal(int(os.Stdin.Fd())) && fileExists(a.cfgPath()) {
+					return a.runPick(cmd)
+				}
 				return cmd.Help()
 			}
 			return a.runSwitch(cmd.Context(), args[0])
@@ -124,6 +136,10 @@ profile file. Every change is recorded, so ` + "`modeswitch back`" + ` undoes it
 		a.doctorCmd(),
 		a.editCmd(),
 		a.checkCmd(),
+		a.daemonCmd(),
+		a.pickCmd(),
+		a.profileCmd(),
+		a.barCmd(),
 	)
 	return root
 }
@@ -166,7 +182,19 @@ func (a *app) loadConfig() (*config.Config, error) {
 }
 
 func (a *app) engine(cfg *config.Config) *engine.Engine {
-	return engine.New(cfg, newPlatform(cfg), a.stPath(), a.out)
+	e := engine.New(cfg, newPlatform(cfg), a.stPath(), a.out)
+	if c := newSlack(cfg); c != nil {
+		e.Slack = c
+	}
+	return e
+}
+
+// newSlack is a seam for tests; it returns nil without a token.
+var newSlack = func(cfg *config.Config) engine.SlackAPI {
+	if tok := os.Getenv(cfg.Settings.SlackTokenEnv); tok != "" {
+		return slack.New(tok)
+	}
+	return nil
 }
 
 func (a *app) switchCmd() *cobra.Command {
@@ -187,9 +215,80 @@ func (a *app) switchFlags(cmd *cobra.Command) {
 	cmd.Flags().BoolVarP(&a.dryRun, "dry-run", "n", false, "show what would happen without changing anything")
 	cmd.Flags().StringSliceVar(&a.only, "only", nil, "run only these step types (apps, launch, quit, urls, dnd, run, on_exit, hooks)")
 	cmd.Flags().StringSliceVar(&a.skip, "skip", nil, "skip these step types, e.g. --skip urls,hooks")
+	cmd.Flags().DurationVar(&a.forDur, "for", 0, "timed mode: switch back automatically after this long, e.g. --for 50m")
+	cmd.Flags().BoolVarP(&a.detach, "detach", "d", false, "with --for: return immediately and let `modeswitch daemon` switch back")
 }
 
+// runSwitch switches modes and, for timed modes, waits and switches back.
 func (a *app) runSwitch(ctx context.Context, mode string) error {
+	if a.forDur < 0 {
+		return fmt.Errorf("--for must be positive")
+	}
+	if a.forDur > 0 {
+		u := time.Now().Add(a.forDur).Round(time.Second)
+		a.until = &u
+	}
+	err := a.switchOnce(ctx, mode)
+	var ee *ExitError
+	if (err != nil && !errors.As(err, &ee)) || a.until == nil || a.dryRun {
+		return err
+	}
+	if a.detach {
+		a.out.Printf("  %s back at %s", a.out.Cyan("⏱"), a.until.Local().Format("15:04"))
+		if ok, _ := daemon.Running(a.stPath()); !ok {
+			a.out.Printf("  %s", a.out.Yellow("(start `modeswitch daemon` so this happens automatically)"))
+		}
+		a.out.Println()
+		return err
+	}
+	if a.countdown(ctx, mode, *a.until) {
+		a.out.Println()
+	}
+	a.out.Println()
+	return a.runBack(context.Background(), false)
+}
+
+// countdown blocks until until passes or ctx is cancelled (Ctrl+C).
+func (a *app) countdown(ctx context.Context, mode string, until time.Time) (interrupted bool) {
+	tty := a.out.Color
+	if !tty {
+		a.out.Printf("  ⏱ %s until %s — Ctrl+C to end early\n", mode, until.Local().Format("15:04"))
+	}
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		left := time.Until(until)
+		if left <= 0 {
+			if tty {
+				a.out.Printf("\r\033[K")
+			}
+			return false
+		}
+		if tty {
+			a.out.Printf("\r\033[K  %s %s %s", a.out.Cyan("⏱"), a.out.Bold(fmtClock(left)),
+				a.out.Dim(fmt.Sprintf("left in %s · Ctrl+C to end early", mode)))
+		}
+		select {
+		case <-ctx.Done():
+			if tty {
+				a.out.Printf("\r\033[K")
+			}
+			return true
+		case <-tick.C:
+		}
+	}
+}
+
+func fmtClock(d time.Duration) string {
+	d = d.Round(time.Second)
+	h, m, s := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
+	}
+	return fmt.Sprintf("%02d:%02d", m, s)
+}
+
+func (a *app) switchOnce(ctx context.Context, mode string) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
 		return err
@@ -232,6 +331,7 @@ func (a *app) runSwitch(ctx context.Context, mode string) error {
 	}
 
 	plan.Filter(only, skip)
+	plan.Until, plan.Trigger, plan.TriggerID = a.until, a.trigger, a.triggerID
 	res, err := eng.Apply(ctx, plan, a.dryRun)
 	if err != nil {
 		return err

@@ -44,4 +44,8 @@ func (g *generic) Shell(ctx context.Context, c string, env []string) (string, er
 	return shellExec(ctx, env, userShell(g.opts.Shell), "-c", c)
 }
 
+func (g *generic) PlaceWindow(ctx context.Context, app string, r Rect) error {
+	return ErrUnsupported
+}
+
 func (g *generic) Notify(ctx context.Context, title, body string) error { return ErrUnsupported }

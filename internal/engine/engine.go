@@ -13,6 +13,7 @@ import (
 
 	"github.com/ozkurtomer/modeswitch/internal/config"
 	"github.com/ozkurtomer/modeswitch/internal/platform"
+	"github.com/ozkurtomer/modeswitch/internal/slack"
 	"github.com/ozkurtomer/modeswitch/internal/state"
 )
 
@@ -27,6 +28,9 @@ const (
 	KindLaunch   Kind = "launch"
 	KindURL      Kind = "open"
 	KindRun      Kind = "run"
+	KindSlack    Kind = "slack"
+	KindLayout   Kind = "layout"
+	KindSpotify  Kind = "spotify"
 )
 
 // Action is a single step of a plan.
@@ -35,6 +39,10 @@ type Action struct {
 	Target string
 	// DNDOn is the desired state for KindDND.
 	DNDOn bool
+	// Slack is the status to set for KindSlack.
+	Slack *slack.Status
+	// Rect is the window placement for KindLayout.
+	Rect platform.Rect
 	// Skip marks no-op steps (already running, already on, ...).
 	Skip   bool
 	Reason string
@@ -47,6 +55,15 @@ func (a Action) Label() string {
 			return "Do Not Disturb → on"
 		}
 		return "Do Not Disturb → off"
+	}
+	if a.Kind == KindSlack && a.Slack != nil {
+		if a.Slack.Text == "" && a.Slack.Emoji == "" {
+			return "clear status"
+		}
+		return strings.TrimSpace(a.Slack.Emoji + " " + a.Slack.Text)
+	}
+	if a.Kind == KindLayout {
+		return fmt.Sprintf("%s → %.0f%%,%.0f%% %.0f%%×%.0f%%", a.Target, a.Rect.X*100, a.Rect.Y*100, a.Rect.W*100, a.Rect.H*100)
 	}
 	return a.Target
 }
@@ -61,6 +78,13 @@ type Plan struct {
 	Warnings []string
 	// Rollback is true for plans produced by BackPlan.
 	Rollback bool
+	// Until makes the mode timed: it is rolled back once this passes.
+	Until *time.Time
+	// Trigger / TriggerID record what started the switch ("schedule",
+	// "calendar"); empty for manual switches.
+	Trigger, TriggerID string
+
+	slackBefore *slack.Status
 
 	dndBefore *bool
 }
@@ -84,15 +108,19 @@ func (p *Plan) hookEnv(k Kind) []string {
 
 // kindAliases maps user-facing names for --only / --skip to action kinds.
 var kindAliases = map[string][]Kind{
-	"dnd":     {KindDND},
-	"quit":    {KindQuit},
-	"launch":  {KindLaunch},
-	"apps":    {KindLaunch, KindQuit},
-	"open":    {KindURL},
-	"urls":    {KindURL},
-	"run":     {KindRun},
-	"on_exit": {KindExitHook},
-	"hooks":   {KindRun, KindExitHook},
+	"dnd":          {KindDND},
+	"quit":         {KindQuit},
+	"launch":       {KindLaunch},
+	"apps":         {KindLaunch, KindQuit},
+	"open":         {KindURL},
+	"urls":         {KindURL},
+	"run":          {KindRun},
+	"on_exit":      {KindExitHook},
+	"hooks":        {KindRun, KindExitHook},
+	"slack":        {KindSlack},
+	"spotify":      {KindSpotify},
+	"layout":       {KindLayout},
+	"integrations": {KindSlack, KindSpotify},
 }
 
 // ParseKinds turns names such as "apps,urls" into kinds.
@@ -105,7 +133,7 @@ func ParseKinds(names []string) ([]Kind, error) {
 		}
 		ks, ok := kindAliases[n]
 		if !ok {
-			return nil, fmt.Errorf("unknown step type %q (use: apps, launch, quit, urls, dnd, run, on_exit, hooks)", n)
+			return nil, fmt.Errorf("unknown step type %q (use: apps, launch, quit, urls, dnd, run, on_exit, hooks, slack, spotify, layout, integrations)", n)
 		}
 		out = append(out, ks...)
 	}
@@ -156,6 +184,8 @@ type Engine struct {
 	StatePath string
 	Report    Reporter
 	GOOS      string
+	// Slack is nil when no token is configured.
+	Slack SlackAPI
 }
 
 // New builds an engine for the running OS.
@@ -208,6 +238,15 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 		plan.Actions = append(plan.Actions, a)
 	}
 
+	// 2b. Slack status.
+	if prof.Slack != nil {
+		st := slack.Status{Text: prof.Slack.Text, Emoji: prof.Slack.Emoji}
+		if prof.Slack.ExpireMinutes > 0 {
+			st.Expiration = time.Now().Add(time.Duration(prof.Slack.ExpireMinutes) * time.Minute).Unix()
+		}
+		plan.Actions = append(plan.Actions, Action{Kind: KindSlack, Slack: &st})
+	}
+
 	// 3. Quit distractions.
 	for _, app := range prof.Quit {
 		a := Action{Kind: KindQuit, Target: app}
@@ -226,9 +265,18 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 		plan.Actions = append(plan.Actions, a)
 	}
 
-	// 5. URLs and 6. hooks.
+	// 4b. Window layout (after launching, so the windows exist).
+	for _, w := range prof.Layout {
+		plan.Actions = append(plan.Actions, Action{Kind: KindLayout, Target: w.App,
+			Rect: platform.Rect{X: w.X, Y: w.Y, W: w.Width, H: w.Height}})
+	}
+
+	// 5. URLs, music and 6. hooks.
 	for _, u := range prof.URLs {
 		plan.Actions = append(plan.Actions, Action{Kind: KindURL, Target: u})
+	}
+	if prof.Spotify != "" {
+		plan.Actions = append(plan.Actions, Action{Kind: KindSpotify, Target: prof.Spotify})
 	}
 	for _, c := range prof.Run {
 		plan.Actions = append(plan.Actions, Action{Kind: KindRun, Target: c})
@@ -239,7 +287,8 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 // Apply executes a plan. In dry-run mode nothing is executed and the state
 // file is left untouched.
 func (e *Engine) Apply(ctx context.Context, plan *Plan, dryRun bool) (*Result, error) {
-	snap := state.Snapshot{Mode: plan.Mode, ActivatedAt: time.Now()}
+	snap := state.Snapshot{Mode: plan.Mode, ActivatedAt: time.Now(), Until: plan.Until,
+		Trigger: plan.Trigger, TriggerID: plan.TriggerID}
 	res := e.execute(ctx, plan, dryRun, func(a Action) {
 		switch a.Kind {
 		case KindLaunch:
@@ -249,6 +298,10 @@ func (e *Engine) Apply(ctx context.Context, plan *Plan, dryRun bool) (*Result, e
 		case KindDND:
 			snap.DNDSet = true
 			snap.DNDBefore = plan.dndBefore
+		case KindSlack:
+			if plan.slackBefore != nil {
+				snap.SlackBefore = &state.SlackStatus{Text: plan.slackBefore.Text, Emoji: plan.slackBefore.Emoji, Expiration: plan.slackBefore.Expiration}
+			}
 		}
 	})
 	if dryRun {
@@ -267,6 +320,10 @@ func (e *Engine) Apply(ctx context.Context, plan *Plan, dryRun bool) (*Result, e
 		if snap.DNDSet && !cur.DNDSet {
 			cur.DNDSet, cur.DNDBefore = true, snap.DNDBefore
 		}
+		if snap.SlackBefore != nil && cur.SlackBefore == nil {
+			cur.SlackBefore = snap.SlackBefore
+		}
+		cur.Until, cur.Trigger, cur.TriggerID = snap.Until, snap.Trigger, snap.TriggerID
 	} else {
 		st.Push(snap)
 	}
@@ -306,6 +363,9 @@ func (e *Engine) BackPlan(ctx context.Context) (*Plan, error) {
 	known := runErr == nil
 	if cur.DNDSet && cur.DNDBefore != nil {
 		plan.Actions = append(plan.Actions, Action{Kind: KindDND, DNDOn: *cur.DNDBefore})
+	}
+	if sb := cur.SlackBefore; sb != nil {
+		plan.Actions = append(plan.Actions, Action{Kind: KindSlack, Slack: &slack.Status{Text: sb.Text, Emoji: sb.Emoji, Expiration: sb.Expiration}})
 	}
 	for _, app := range cur.Launched {
 		a := Action{Kind: KindQuit, Target: app}
@@ -382,6 +442,12 @@ func (e *Engine) execute(ctx context.Context, plan *Plan, dryRun bool, onSuccess
 			err = e.P.SetDND(ctx, a.DNDOn)
 		case KindRun, KindExitHook:
 			note, err = e.runHook(ctx, a.Target, plan.hookEnv(a.Kind))
+		case KindSpotify:
+			err = e.P.OpenURL(ctx, spotifyURI(a.Target), "")
+		case KindLayout:
+			err = e.placeWindow(ctx, a.Target, a.Rect)
+		case KindSlack:
+			err = e.setSlack(ctx, plan, *a.Slack)
 		}
 		if errors.Is(err, platform.ErrUnsupported) {
 			res.Unsupported++
@@ -401,6 +467,55 @@ func (e *Engine) execute(ctx context.Context, plan *Plan, dryRun bool, onSuccess
 		e.report("ok", verb, a.Label(), note)
 	}
 	return res
+}
+
+// WindowWait is how long layout steps wait for a freshly launched app's window.
+var WindowWait = 15 * time.Second
+
+func (e *Engine) placeWindow(ctx context.Context, app string, r platform.Rect) error {
+	deadline := time.Now().Add(WindowWait)
+	for {
+		err := e.P.PlaceWindow(ctx, app, r)
+		if !errors.Is(err, platform.ErrNoWindow) || time.Now().After(deadline) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// SlackAPI is the part of the Slack client the engine needs.
+type SlackAPI interface {
+	Get(ctx context.Context) (slack.Status, error)
+	Set(ctx context.Context, s slack.Status) error
+}
+
+func (e *Engine) setSlack(ctx context.Context, plan *Plan, s slack.Status) error {
+	if e.Slack == nil {
+		return fmt.Errorf("%w: set $%s to a Slack user token", platform.ErrUnsupported, e.Cfg.Settings.SlackTokenEnv)
+	}
+	if !plan.Rollback {
+		before, err := e.Slack.Get(ctx)
+		if err != nil {
+			return err
+		}
+		plan.slackBefore = &before
+	}
+	return e.Slack.Set(ctx, s)
+}
+
+// spotifyURI turns open.spotify.com links into spotify: URIs so the
+// desktop app opens them directly.
+func spotifyURI(s string) string {
+	const web = "https://open.spotify.com/"
+	if strings.HasPrefix(s, web) {
+		p := strings.SplitN(strings.TrimPrefix(s, web), "?", 2)[0]
+		return "spotify:" + strings.ReplaceAll(strings.Trim(p, "/"), "/", ":")
+	}
+	return s
 }
 
 func (e *Engine) runHook(ctx context.Context, command string, env []string) (string, error) {

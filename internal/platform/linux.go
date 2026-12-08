@@ -200,6 +200,28 @@ func (l *linux) Shell(ctx context.Context, command string, env []string) (string
 	return shellExec(ctx, env, userShell(l.opts.Shell), "-c", command)
 }
 
+// PlaceWindow uses wmctrl (X11). The app is matched by its WM_CLASS.
+func (l *linux) PlaceWindow(ctx context.Context, app string, r Rect) error {
+	if !have("wmctrl") {
+		return fmt.Errorf("%w: install wmctrl (X11 only)", ErrUnsupported)
+	}
+	desk, err := l.run(ctx, "wmctrl", "-d")
+	if err != nil {
+		return err
+	}
+	ax, ay, aw, ah, err := parseWmctrlWorkArea(desk)
+	if err != nil {
+		return err
+	}
+	x, y, w, h := r.Pixels(ax, ay, aw, ah)
+	name := procName(app)
+	if _, err := l.run(ctx, "wmctrl", "-x", "-r", name, "-b", "remove,maximized_vert,maximized_horz"); err != nil {
+		return ErrNoWindow
+	}
+	_, err = l.run(ctx, "wmctrl", "-x", "-r", name, "-e", fmt.Sprintf("0,%d,%d,%d,%d", x, y, w, h))
+	return err
+}
+
 func (l *linux) Notify(ctx context.Context, title, body string) error {
 	if !have("notify-send") {
 		return ErrUnsupported

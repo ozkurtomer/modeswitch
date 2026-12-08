@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ozkurtomer/modeswitch/internal/config"
+	"github.com/ozkurtomer/modeswitch/internal/daemon"
 	"github.com/ozkurtomer/modeswitch/internal/engine"
 	"github.com/ozkurtomer/modeswitch/internal/initgen"
 	"github.com/ozkurtomer/modeswitch/internal/state"
@@ -60,8 +62,21 @@ func (a *app) statusCmd() *cobra.Command {
 			a.out.KV("since", c.ActivatedAt.Local().Format("Mon 15:04"))
 			a.out.KV("launched", listOrDash(c.Launched))
 			a.out.KV("closed", listOrDash(c.Quit))
+			if c.Until != nil {
+				left := time.Until(*c.Until)
+				if left < 0 {
+					left = 0
+				}
+				a.out.KV("ends", c.Until.Local().Format("15:04")+a.out.Dim("  ("+shortDuration(left)+" left)"))
+			}
+			if c.Trigger != "" {
+				a.out.KV("trigger", c.Trigger)
+			}
 			if c.DNDSet {
 				a.out.KV("dnd", "changed by modeswitch")
+			}
+			if c.SlackBefore != nil {
+				a.out.KV("slack", "status set by modeswitch")
 			}
 			if cfg != nil {
 				p := newPlatform(cfg)
@@ -73,6 +88,11 @@ func (a *app) statusCmd() *cobra.Command {
 				a.out.KV("back to", prev+a.out.Dim(fmt.Sprintf("  (%d in history)", len(st.History))))
 			} else {
 				a.out.KV("back to", a.out.Dim("original desktop"))
+			}
+			if ok, _ := daemon.Running(a.stPath()); ok {
+				a.out.KV("daemon", a.out.Green("running"))
+			} else if cfg != nil && (len(cfg.Schedule) > 0 || cfg.Calendar != nil) {
+				a.out.KV("daemon", a.out.Yellow("not running")+a.out.Dim("  (schedule/calendar need `modeswitch daemon install`)"))
 			}
 			return nil
 		},
@@ -91,7 +111,14 @@ func printJSON(a *app, st *state.State, icon string) error {
 		out["launched"] = nonNil(st.Current.Launched)
 		out["quit"] = nonNil(st.Current.Quit)
 		out["previous"] = st.Previous()
+		if st.Current.Until != nil {
+			out["until"] = st.Current.Until
+		}
+		if st.Current.Trigger != "" {
+			out["trigger"] = st.Current.Trigger
+		}
 	}
+	out["daemon"], _ = daemon.Running(a.stPath())
 	enc := json.NewEncoder(a.out.Out)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
@@ -107,51 +134,56 @@ func (a *app) backCmd() *cobra.Command {
 		Short:   "Undo the last switch and return to the previous mode",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cfg, err := a.loadConfig()
-			if err != nil {
-				return err
-			}
-			if !dry {
-				unlock, err := state.Lock(a.stPath())
-				if err != nil {
-					return err
-				}
-				defer unlock()
-			}
-			eng := a.engine(cfg)
-			start := time.Now()
-			plan, err := eng.BackPlan(cmd.Context())
-			if errors.Is(err, engine.ErrNoActiveMode) {
-				a.out.Printf("%s Nothing to undo — no mode is active.\n", a.out.Dim("○"))
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			target := "original desktop"
-			if plan.Mode != "" {
-				target = a.modeLabel(plan.Icon, plan.Mode)
-			}
-			prefix := "Rolling back"
-			if dry {
-				prefix = "Dry run: rolling back"
-			}
-			a.out.Header("%s %s → %s", prefix, a.out.Bold(plan.From), target)
-			plan2, res, err := eng.Back(cmd.Context(), dry)
-			if err != nil {
-				return err
-			}
-			name := plan2.Mode
-			if name == "" {
-				name = "original desktop"
-			}
-			a.dryRun = dry
-			a.notify(cmd.Context(), cfg, eng, res, plan2.Icon, name, "restored")
-			return a.summary(res, name, dry, time.Since(start), "restored")
+			return a.runBack(cmd.Context(), dry)
 		},
 	}
 	cmd.Flags().BoolVarP(&dry, "dry-run", "n", false, "show what would happen without changing anything")
 	return cmd
+}
+
+// runBack rolls back the current mode.
+func (a *app) runBack(ctx context.Context, dry bool) error {
+	cfg, err := a.loadConfig()
+	if err != nil {
+		return err
+	}
+	if !dry {
+		unlock, err := state.Lock(a.stPath())
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	eng := a.engine(cfg)
+	start := time.Now()
+	plan, err := eng.BackPlan(ctx)
+	if errors.Is(err, engine.ErrNoActiveMode) {
+		a.out.Printf("%s Nothing to undo — no mode is active.\n", a.out.Dim("○"))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	target := "original desktop"
+	if plan.Mode != "" {
+		target = a.modeLabel(plan.Icon, plan.Mode)
+	}
+	prefix := "Rolling back"
+	if dry {
+		prefix = "Dry run: rolling back"
+	}
+	a.out.Header("%s %s → %s", prefix, a.out.Bold(plan.From), target)
+	plan2, res, err := eng.Back(ctx, dry)
+	if err != nil {
+		return err
+	}
+	name := plan2.Mode
+	if name == "" {
+		name = "original desktop"
+	}
+	a.dryRun = dry
+	a.notify(ctx, cfg, eng, res, plan2.Icon, name, "restored")
+	return a.summary(res, name, dry, time.Since(start), "restored")
 }
 
 // ---------------------------------------------------------------- list
@@ -420,8 +452,17 @@ handy in CI for dotfiles repositories.`,
 				add("urls", p.URLs)
 				add("run", p.Run)
 				add("on_exit", p.OnExit)
+				if len(p.Layout) > 0 {
+					parts = append(parts, fmt.Sprintf("%d windows", len(p.Layout)))
+				}
 				if p.DND != nil {
 					parts = append(parts, "dnd "+map[bool]string{true: "on", false: "off"}[*p.DND])
+				}
+				if p.Slack != nil {
+					parts = append(parts, "slack")
+				}
+				if p.Spotify != "" {
+					parts = append(parts, "spotify")
 				}
 				if len(parts) == 0 {
 					a.out.Step("warn", "mode", strings.TrimSpace(p.Icon+" "+n), "does nothing yet")
@@ -429,7 +470,36 @@ handy in CI for dotfiles repositories.`,
 				}
 				a.out.Step("ok", "mode", strings.TrimSpace(p.Icon+" "+n), strings.Join(parts, " · "))
 			}
+			for _, e := range cfg.Schedule {
+				when := e.At
+				if len(e.Days) > 0 {
+					when += " " + strings.Join(e.Days, ",")
+				}
+				if e.For != "" {
+					when += " for " + e.For
+				}
+				a.out.Step("ok", "schedule", e.Mode, when)
+			}
+			if c := cfg.Calendar; c != nil {
+				a.out.Step("ok", "calendar", c.Mode, "during events in "+redactURL(c.ICS))
+			}
+			if len(cfg.Schedule) > 0 || cfg.Calendar != nil {
+				if ok, _ := daemon.Running(a.stPath()); !ok {
+					a.out.Step("warn", "daemon", "not running", "run `modeswitch daemon install` so schedule/calendar fire")
+				}
+			}
 			return nil
 		},
 	}
+}
+
+// redactURL hides the secret part of a calendar URL.
+func redactURL(s string) string {
+	if i := strings.Index(s, "://"); i >= 0 {
+		rest := s[i+3:]
+		if j := strings.Index(rest, "/"); j >= 0 {
+			return s[:i+3] + rest[:j] + "/…"
+		}
+	}
+	return s
 }

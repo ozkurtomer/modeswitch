@@ -87,3 +87,21 @@ func TestOptionDefaults(t *testing.T) {
 		t.Fatal("explicit value overwritten")
 	}
 }
+
+func TestWindowParsing(t *testing.T) {
+	x, y, w, h, err := parseWmctrlWorkArea("0  - DG: 1x1  VP: 0,0  WA: 0,0 1x1  A\n1  * DG: 3840x2160  VP: 0,0  WA: 0,27 3840x2133  Desktop 2\n")
+	if err != nil || x != 0 || y != 27 || w != 3840 || h != 2133 {
+		t.Fatalf("got %d %d %d %d %v", x, y, w, h, err)
+	}
+	if _, _, _, _, err := parseWmctrlWorkArea("garbage"); err == nil {
+		t.Fatal("expected error")
+	}
+	b, err := parseInts("0, 0, 1728, 1117\n", 4)
+	if err != nil || b[2] != 1728 || b[3] != 1117 {
+		t.Fatalf("got %v %v", b, err)
+	}
+	px, py, pw, ph := Rect{X: 0.5, Y: 0, W: 0.5, H: 1}.Pixels(0, 25, 1728, 1092)
+	if px != 864 || py != 25 || pw != 864 || ph != 1092 {
+		t.Fatalf("pixels: %d %d %d %d", px, py, pw, ph)
+	}
+}

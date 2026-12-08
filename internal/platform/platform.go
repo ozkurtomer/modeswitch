@@ -39,8 +39,27 @@ type Platform interface {
 	Shell(ctx context.Context, command string, env []string) (string, error)
 	// Notify shows a desktop notification (best effort).
 	Notify(ctx context.Context, title, body string) error
+	// PlaceWindow moves and resizes app's front window. r is in fractions
+	// of the main screen's usable area. Returns ErrNoWindow while the app
+	// has no window yet.
+	PlaceWindow(ctx context.Context, app string, r Rect) error
 	// Doctor reports which capabilities are available.
 	Doctor(ctx context.Context) []Check
+}
+
+// ErrNoWindow means the app has no window (yet).
+var ErrNoWindow = errors.New("no window found")
+
+// Rect is a window placement in fractions of the screen (0.0–1.0).
+type Rect struct{ X, Y, W, H float64 }
+
+// Pixels converts r to pixel coordinates inside a screen area.
+func (r Rect) Pixels(areaX, areaY, areaW, areaH int) (x, y, w, h int) {
+	x = areaX + int(r.X*float64(areaW)+0.5)
+	y = areaY + int(r.Y*float64(areaH)+0.5)
+	w = int(r.W*float64(areaW) + 0.5)
+	h = int(r.H*float64(areaH) + 0.5)
+	return
 }
 
 // Check is a single line in `modeswitch doctor`.

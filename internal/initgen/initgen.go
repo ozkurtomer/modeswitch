@@ -155,6 +155,20 @@ macos_dnd_off_shortcut = "modeswitch-dnd-off"
 			b.WriteString("#   " + strings.Join(chunk, ", ") + "\n")
 		}
 	}
+	b.WriteString(`
+# ── Automation (needs ` + "`modeswitch daemon install`" + `) ─────────────────────
+# [[schedule]]
+# mode = "work"
+# at = "09:00"
+# days = ["weekdays"]
+#
+# [calendar]                      # meeting mode while a calendar event runs
+# ics = "https://calendar.google.com/calendar/ical/…/basic.ics"
+# mode = "meeting"
+#
+# More ideas: slack status, spotify playlists, window layouts and
+# ready-made modes (` + "`modeswitch profile list`" + `) — see the README.
+`)
 	return b.String()
 }
 

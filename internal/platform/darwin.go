@@ -108,6 +108,41 @@ func (d *darwin) Shell(ctx context.Context, command string, env []string) (strin
 	return shellExec(ctx, env, userShell(d.opts.Shell), "-c", command)
 }
 
+// PlaceWindow uses System Events (needs Accessibility permission for the
+// terminal running modeswitch).
+func (d *darwin) PlaceWindow(ctx context.Context, app string, r Rect) error {
+	out, err := d.run(ctx, "osascript", "-e", `tell application "Finder" to get bounds of window of desktop`)
+	if err != nil {
+		return err
+	}
+	b, err := parseInts(out, 4)
+	if err != nil {
+		return err
+	}
+	const menuBar = 25
+	x, y, w, h := r.Pixels(b[0], b[1]+menuBar, b[2]-b[0], b[3]-b[1]-menuBar)
+	script := fmt.Sprintf(`tell application "System Events"
+	if not (exists process %q) then return "nowindow"
+	tell process %q
+		if (count of windows) is 0 then return "nowindow"
+		set position of window 1 to {%d, %d}
+		set size of window 1 to {%d, %d}
+	end tell
+end tell
+return "ok"`, app, app, x, y, w, h)
+	res, err := d.run(ctx, "osascript", "-e", script)
+	if err != nil {
+		if strings.Contains(err.Error(), "-1719") || strings.Contains(err.Error(), "-25211") {
+			return fmt.Errorf("allow your terminal under System Settings → Privacy & Security → Accessibility: %w", err)
+		}
+		return err
+	}
+	if strings.TrimSpace(res) == "nowindow" {
+		return ErrNoWindow
+	}
+	return nil
+}
+
 func (d *darwin) Notify(ctx context.Context, title, body string) error {
 	_, err := d.run(ctx, "osascript", "-e", fmt.Sprintf("display notification %q with title %q", body, title))
 	return err
