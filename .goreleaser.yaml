@@ -53,12 +53,6 @@ homebrew_casks:
     homepage: https://github.com/ozkurtomer/modeswitch
     description: Switch your whole desktop between work, focus, meeting and chill modes
     license: MIT
-    hooks:
-      post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/modeswitch"]
-          end
 
 release:
   github:
