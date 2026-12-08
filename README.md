@@ -1,8 +1,6 @@
 <div align="center">
 
-# ⚡ modeswitch
-
-**One command to change your whole desktop's mood.**
+<img src="assets/banner.png" alt="modeswitch — one command to change your whole desktop's mood" width="100%">
 
 Launch the apps you need, gently close the ones you don't, open your tabs,
 silence notifications and run your scripts — then undo it all with `modeswitch back`.
@@ -45,6 +43,18 @@ readable TOML file, with a dry-run preview and a real undo button.
 - 🪄 **`modeswitch init`** — scans the apps you have open right now and writes a starter config for you.
 - 🧬 **Profile inheritance & per-OS overrides** — one config file for your Mac, Linux box and Windows PC.
 - 📦 **Single static binary** — no runtime, no daemon, starts in milliseconds.
+
+## How it compares
+
+| | Doing it by hand | Shell aliases / scripts | OS Focus modes | **modeswitch** |
+|---|:---:|:---:|:---:|:---:|
+| Launch & quit apps | 😩 | ✅ | ❌ | ✅ |
+| Open a set of tabs | 😩 | ✅ | ❌ | ✅ |
+| Do Not Disturb | 😩 | ⚠️ per-OS hacks | ✅ | ✅ |
+| Undo exactly what changed | ❌ | ❌ | ⚠️ DND only | ✅ |
+| Dry-run preview | — | ❌ | ❌ | ✅ |
+| Same config on macOS, Linux & Windows | — | ❌ | ❌ | ✅ |
+| Keeps going when one step fails | — | ⚠️ | — | ✅ |
 
 ## Demo
 
@@ -125,20 +135,7 @@ modeswitch status            # what's active, since when, what changed
 modeswitch back              # undo
 ```
 
-```console
-$ modeswitch init
-▸ Scanning your desktop… found 14 running apps
-  dev          Visual Studio Code, iTerm2
-  comms        Slack
-  browser      Arc
-  social       Discord
-  media        Spotify
-
-? Write profiles to /Users/you/.config/modeswitch/profiles.toml? [Y/n] y
-✨ Created /Users/you/.config/modeswitch/profiles.toml
-  Modes: work, focus, meeting, chill
-  Next:  modeswitch edit  then  modeswitch work --dry-run
-```
+<p align="center"><img src="assets/init.gif" alt="modeswitch init scanning running apps and generating profiles" width="760"></p>
 
 ## Configuration
 
@@ -380,6 +377,11 @@ make build    # ./bin/modeswitch
 New OS backends, desktop-environment DND support and app-name mappings for `init` are especially welcome.
 See [CONTRIBUTING.md](CONTRIBUTING.md) — and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
+## Share your setup
+
+Got a profile you love — a streaming mode, a "kids are asleep" mode, a pomodoro hook?
+Open a PR adding it to [`examples/`](examples/) or show it off in an issue. The best ones get featured here.
+
 ## License
 
 [MIT](LICENSE) © Ömer ([@ozkurtomer](https://github.com/ozkurtomer))
@@ -389,3 +391,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) — and please follow the [Code of Conduc
 If modeswitch saves you a few clicks every day, a ⭐ helps others find it.
 
 </div>
+
+<p align="center">
+  <a href="https://star-history.com/#ozkurtomer/modeswitch&Date">
+    <img src="https://api.star-history.com/svg?repos=ozkurtomer/modeswitch&type=Date" alt="Star history" width="600">
+  </a>
+</p>
