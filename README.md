@@ -18,10 +18,11 @@ silence notifications and run your scripts — then undo it all with `modeswitch
 ```bash
 modeswitch work     # 💼  editor + Slack up, Discord & Steam down, DND on
 modeswitch chill    # 🎮  Spotify + Discord up, work apps down, DND off
+modeswitch focus --for 50m   # 🎯  pomodoro: focus now, everything comes back in 50 minutes
 modeswitch back     # ↩️  undo the last switch, exactly
 ```
 
-[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [Commands](#commands) · [How rollback works](#how-rollback-works)
+[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [Automation](#automation) · [Integrations](#integrations) · [Community profiles](#community-profiles) · [Commands](#commands)
 
 </div>
 
@@ -42,7 +43,12 @@ readable TOML file, with a dry-run preview and a real undo button.
 - 🛡️ **Never crashes halfway** — one failing step is reported in red; every other step still runs.
 - 🪄 **`modeswitch init`** — scans the apps you have open right now and writes a starter config for you.
 - 🧬 **Profile inheritance & per-OS overrides** — one config file for your Mac, Linux box and Windows PC.
-- 📦 **Single static binary** — no runtime, no daemon, starts in milliseconds.
+- ⏱️ **Timed modes** — `modeswitch focus --for 50m` rolls itself back when the timer ends.
+- 📅 **Runs itself** — switch on a schedule or whenever your calendar says you're in a meeting.
+- 🪟 **Window layouts** — put your editor left and your terminal right, every time.
+- 💬 **Slack & Spotify** — set your Slack status and start the right playlist with the mode.
+- 🧩 **Community profiles** — `modeswitch profile add pomodoro` and you're done.
+- 📦 **Single static binary** — no runtime, starts in milliseconds; the background daemon is optional.
 
 ## How it compares
 
@@ -53,6 +59,10 @@ readable TOML file, with a dry-run preview and a real undo button.
 | Do Not Disturb | 😩 | ⚠️ per-OS hacks | ✅ | ✅ |
 | Undo exactly what changed | ❌ | ❌ | ⚠️ DND only | ✅ |
 | Dry-run preview | — | ❌ | ❌ | ✅ |
+| Timed modes & schedules | ❌ | ⚠️ cron | ⚠️ schedules only | ✅ |
+| Meeting mode from your calendar | ❌ | ❌ | ❌ | ✅ |
+| Window layouts | 😩 | ❌ | ❌ | ✅ |
+| Slack status & Spotify playlist | 😩 | ⚠️ | ❌ | ✅ |
 | Same config on macOS, Linux & Windows | — | ❌ | ❌ | ✅ |
 | Keeps going when one step fails | — | ⚠️ | — | ✅ |
 
@@ -200,7 +210,10 @@ urls = ["https://www.youtube.com"]
 | `urls` | [string] | Tabs to open in your browser |
 | `run` | [string] | Shell commands to run when entering the mode |
 | `on_exit` | [string] | Shell commands to run when leaving the mode |
-| `os.<darwin\|linux\|windows>` | table | Per-OS replacement for `launch`, `quit`, `urls`, `run`, `on_exit` |
+| `spotify` | string | Spotify URI or `open.spotify.com` link to start playing |
+| `slack` | table | `{ text, emoji, expire_minutes }` — your Slack status while the mode is active |
+| `[[layout]]` | [table] | `{ app, x, y, width, height }` — window placement as fractions of the screen |
+| `os.<darwin\|linux\|windows>` | table | Per-OS replacement for `launch`, `quit`, `urls`, `run`, `on_exit`, `layout` |
 
 **Hook environment:** `run` and `on_exit` commands receive `MODESWITCH_MODE` (the mode being entered),
 `MODESWITCH_FROM` (the mode being left) and `MODESWITCH_ACTION` (`enter`, `exit` or `back`), so one
@@ -218,14 +231,147 @@ run = ["~/bin/mode-hook.sh"]   # e.g. case "$MODESWITCH_MODE" in work) ... ;; es
 - **Linux** — a command (`"code --new-window"`, `"firefox"`) or a `.desktop` file name.
 - **Windows** — anything `start` understands (`"code"`, `"slack"`, a full `.exe` path). Quitting uses the image name (`"Slack"` → `Slack.exe`).
 
+## Automation
+
+<p align="center"><img src="assets/features.gif" alt="modeswitch picker, a 25-minute timed focus mode with window layout, Slack and Spotify, and installing a community profile" width="760"></p>
+
+### Timed modes (pomodoro)
+
+```bash
+modeswitch focus --for 50m         # live countdown in the terminal, then `back` automatically
+modeswitch focus --for 25m -d      # detach: return to your shell, the daemon reverts it on time
+```
+
+Ctrl+C during the countdown ends the session early and still rolls back.
+
+### Schedules
+
+```toml
+[[schedule]]
+mode = "work"
+at = "09:00"
+days = ["weekdays"]        # mon..sun, weekdays, weekends — empty = every day
+
+[[schedule]]
+mode = "focus"
+at = "14:00"
+days = ["mon", "wed", "fri"]
+for = "90m"                # optional: switch back afterwards
+```
+
+### Meeting mode from your calendar
+
+```toml
+[calendar]
+ics = "https://calendar.google.com/calendar/ical/…/basic.ics"   # secret iCal address, webcal:// or a local file
+mode = "meeting"
+keywords = ["standup", "sync", "1:1"]   # optional: only matching event titles
+lead_minutes = 1                         # switch a minute early
+```
+
+While an event is running you're in `meeting`; when it ends, `modeswitch` rolls back to whatever you were doing.
+Recurring events (`RRULE`), time zones and cancelled/all-day events are handled.
+
+### The daemon
+
+Schedules, calendars and detached timers are run by a tiny background process:
+
+```bash
+modeswitch daemon install      # start at login: launchd (macOS), systemd --user (Linux), Startup folder (Windows)
+modeswitch daemon              # or run it in the foreground
+modeswitch daemon uninstall
+```
+
+It wakes up every 20 seconds, never fires the same entry twice, and leaves you alone if you switched by hand.
+`modeswitch status` shows whether it is running.
+
+## Integrations
+
+<details open>
+<summary><b>💬 Slack status</b></summary>
+
+```toml
+[profiles.focus]
+slack = { text = "Heads down", emoji = ":headphones:", expire_minutes = 90 }
+```
+
+Create a Slack app with the `users.profile:read` and `users.profile:write` **user** scopes, install it to your
+workspace and export the user token (`xoxp-…`) as `SLACK_TOKEN` (or set `slack_token_env` in `[settings]`).
+Your previous status is restored by `modeswitch back`. Without a token the step is shown as a warning, never a failure.
+</details>
+
+<details open>
+<summary><b>🎵 Spotify</b></summary>
+
+```toml
+spotify = "https://open.spotify.com/playlist/37i9dQZF1DWZeKCadgRdKQ"   # links are converted to spotify: URIs
+```
+</details>
+
+<details open>
+<summary><b>🪟 Window layouts</b></summary>
+
+```toml
+[[profiles.focus.layout]]
+app = "Visual Studio Code"
+x = 0.0
+y = 0.0
+width = 0.65
+height = 1.0
+
+[[profiles.focus.layout]]
+app = "iTerm"
+x = 0.65
+y = 0.0
+width = 0.35
+height = 1.0
+```
+
+Values are fractions of the main screen's usable area, so one layout works on every monitor.
+macOS uses System Events (grant your terminal **Accessibility** access once), Linux uses `wmctrl` (X11 / XWayland),
+Windows uses the Win32 API. Freshly launched apps are waited for up to 15 seconds.
+</details>
+
+## Community profiles
+
+Ready-made modes from [`profiles/`](profiles/) — install one with a single command and tweak it afterwards:
+
+```bash
+modeswitch profile list
+modeswitch profile add pomodoro            # 🍅 25-minute sprint
+modeswitch profile add streaming --as live # install under another name
+modeswitch profile add ./my-mode.toml      # or from a file / URL
+```
+
+`deep-work` · `pomodoro` · `presentation` · `streaming` · `study` · `gaming` — [share yours](profiles/README.md)!
+
+## Menu bar & picker
+
+Run `modeswitch` with no arguments for an interactive picker (↑/↓ or `j`/`k`, Enter, or press `1`–`9`).
+
+`modeswitch bar` prints a ready-to-use menu for status-bar tools:
+
+```bash
+# macOS — SwiftBar / xbar: one click switches modes
+printf '#!/bin/sh\nexec %s bar\n' "$(which modeswitch)" > ~/SwiftBar/modeswitch.10s.sh
+chmod +x ~/SwiftBar/modeswitch.10s.sh
+```
+
+```jsonc
+// Linux — Waybar
+"custom/modeswitch": { "exec": "modeswitch bar --format waybar", "return-type": "json", "interval": 10 }
+```
+
 ## Commands
 
 | Command | Description |
 |---|---|
 | `modeswitch <mode>` | Switch to a mode (alias: `modeswitch switch <mode>`) |
 | `modeswitch <mode> --dry-run` | Show the plan, change nothing |
-| `modeswitch <mode> --skip urls,hooks` | Switch, but leave out some step types (`apps`, `launch`, `quit`, `urls`, `dnd`, `run`, `on_exit`, `hooks`) |
+| `modeswitch <mode> --skip urls,hooks` | Switch, but leave out some step types (`apps`, `launch`, `quit`, `urls`, `dnd`, `run`, `on_exit`, `hooks`, `slack`, `spotify`, `layout`, `integrations`) |
 | `modeswitch <mode> --only dnd` | Run only the given step types |
+| `modeswitch <mode> --for 50m` | Timed mode: roll back automatically (`-d` to detach) |
+| `modeswitch` / `modeswitch pick` | Interactive mode picker |
 | `modeswitch back` | Undo the last switch (aliases: `undo`, `prev`), supports `--dry-run` |
 | `modeswitch status` | Active mode, duration, what changed, where `back` goes |
 | `modeswitch status --short` | Just `💼 work` — perfect for your prompt, tmux, SketchyBar or Waybar |
@@ -235,13 +381,16 @@ run = ["~/bin/mode-hook.sh"]   # e.g. case "$MODESWITCH_MODE" in work) ... ;; es
 | `modeswitch edit` | Open the config in `$EDITOR` and validate it |
 | `modeswitch check` | Validate the config and show what every mode resolves to (great in dotfiles CI) |
 | `modeswitch doctor` | Check what's supported on this machine and how to fix the rest |
+| `modeswitch daemon [install\|uninstall]` | Background runner for schedules, calendar and timers |
+| `modeswitch profile list` / `add <name>` | Browse and install community profiles |
+| `modeswitch bar [--format waybar]` | Menu for SwiftBar / xbar / Waybar |
 
 Typos are forgiven: `modeswitch wrk` → *did you mean "work"?*
 
 ## How rollback works
 
 Each switch writes a small journal to `~/.local/state/modeswitch/state.json`:
-which apps **modeswitch** launched, which ones it closed and what the DND state was before.
+which apps **modeswitch** launched, which ones it closed, what the DND state and your Slack status were before.
 
 `modeswitch back` then:
 
@@ -252,7 +401,7 @@ which apps **modeswitch** launched, which ones it closed and what the DND state 
 5. re-runs the previous mode's `run` hooks if its `on_exit` hooks had stopped something.
 
 Up to 20 switches are remembered, so you can step back several times. The state file is plain JSON and safe to delete.
-A small lock file prevents two switches (say, a cron job and you) from running at the same time.
+A small lock file prevents two switches (say, the daemon and you) from running at the same time.
 
 ## Platform support
 
@@ -265,6 +414,9 @@ A small lock file prevents two switches (say, a cron job and you) from running a
 | Shell hooks | ✅ `$SHELL` | ✅ `$SHELL` | ✅ `cmd` / PowerShell |
 | Notifications | ✅ Notification Center | ✅ `notify-send` | ✅ balloon tip |
 | `init` app scan | ✅ | ✅ | ✅ |
+| Window layouts | ✅ System Events | ✅ `wmctrl` (X11) | ✅ Win32 `MoveWindow` |
+| Daemon at login | ✅ launchd | ✅ systemd `--user` | ✅ Startup folder |
+| Slack · Spotify · calendar | ✅ | ✅ | ✅ |
 
 ¹ macOS has no public Focus API. Create two one-action shortcuts in **Shortcuts.app** named
 `modeswitch-dnd-on` / `modeswitch-dnd-off` (*Set Focus → Do Not Disturb → On/Off*). `modeswitch doctor` checks this for you.
@@ -286,7 +438,10 @@ internal/
 │   ├── windows.go       Windows backend    (//go:build windows)
 │   ├── other.go         best-effort BSD backend
 │   └── fake.go          in-memory backend used by tests
-├── state/               JSON journal with atomic writes
+├── state/               JSON journal with atomic writes + lock file
+├── daemon/              schedule / calendar / timer loop
+├── calendar/            dependency-free iCalendar parser (RRULE, TZID, EXDATE)
+├── slack/               tiny Slack profile-status client
 ├── initgen/             app classifier + starter config generator
 └── ui/                  zero-dependency colored output (honors NO_COLOR)
 ```
@@ -303,7 +458,9 @@ type Platform interface {
     OpenURL(ctx context.Context, url, browser string) error
     DND(ctx context.Context) (bool, error)
     SetDND(ctx context.Context, on bool) error
-    Shell(ctx context.Context, command string) (string, error)
+    Shell(ctx context.Context, command string, env []string) (string, error)
+    PlaceWindow(ctx context.Context, app string, r Rect) error
+    Notify(ctx context.Context, title, body string) error
     Doctor(ctx context.Context) []Check
 }
 ```
@@ -338,11 +495,10 @@ run = ["pactl set-sink-volume @DEFAULT_SINK@ 20%", "brightnessctl set 40%"]
 </details>
 
 <details>
-<summary><b>Switch automatically on a schedule</b></summary>
+<summary><b>Pomodoro loop in one line</b></summary>
 
-```cron
-0 9  * * 1-5  modeswitch work
-0 18 * * 1-5  modeswitch chill
+```bash
+while modeswitch focus --for 25m && sleep 300; do :; done   # 25 on, 5 off, until Ctrl+C
 ```
 </details>
 
@@ -356,9 +512,11 @@ run = ["osascript -e 'tell application \"System Events\" to set picture of every
 
 ## Roadmap
 
-- [ ] Window layouts (move/resize apps per mode)
-- [ ] Scheduled & calendar-triggered switching
-- [ ] Menu-bar / tray companion app
+- [x] Window layouts (move/resize apps per mode)
+- [x] Scheduled & calendar-triggered switching
+- [x] Timed modes, Slack status, Spotify, community profiles
+- [x] Menu-bar menus for SwiftBar / xbar / Waybar
+- [ ] Native tray app (no plugin host needed)
 - [ ] KDE Plasma and Windows Focus Assist DND backends
 - [ ] Per-mode Wi-Fi / VPN / audio-device switching
 

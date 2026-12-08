@@ -12,6 +12,7 @@ notify = true                 # desktop notification after each switch
 # macOS: Focus / Do Not Disturb is toggled with two Shortcuts you create once.
 macos_dnd_on_shortcut = "modeswitch-dnd-on"
 macos_dnd_off_shortcut = "modeswitch-dnd-off"
+# slack_token_env = "SLACK_TOKEN"  # env var with a Slack user token (users.profile:write)
 
 # ─────────────────────────────────────────────────────────────── base
 # A hidden-ish parent profile. Others inherit from it with `extends`.
@@ -57,6 +58,37 @@ icon = "🎯"
 description = "Work, minus Slack. Phone face down."
 quit = ["Slack", "Mail"]
 urls = []
+spotify = "spotify:playlist:37i9dQZF1DWZeKCadgRdKQ"   # Deep Focus
+slack = { text = "Focusing", emoji = ":dart:", expire_minutes = 90 }
+
+# Put windows where you want them (fractions of the screen).
+[[profiles.focus.layout]]
+app = "Visual Studio Code"
+x = 0.0
+y = 0.0
+width = 0.65
+height = 1.0
+
+[[profiles.focus.layout]]
+app = "iTerm"
+x = 0.65
+y = 0.0
+width = 0.35
+height = 1.0
+
+[[profiles.focus.os.linux.layout]]
+app = "code"
+x = 0.0
+y = 0.0
+width = 0.65
+height = 1.0
+
+[[profiles.focus.os.linux.layout]]
+app = "gnome-terminal"
+x = 0.65
+y = 0.0
+width = 0.35
+height = 1.0
 
 # ─────────────────────────────────────────────────────────────── meeting
 [profiles.meeting]
@@ -67,6 +99,7 @@ launch = ["zoom.us", "Notion"]
 quit = ["Spotify", "Steam"]
 urls = ["https://calendar.google.com"]
 run = ["osascript -e 'set volume output volume 60'"]
+slack = { text = "In a meeting", emoji = ":calendar:" }
 
 [profiles.meeting.os.linux]
 launch = ["zoom", "notion-app"]
@@ -87,3 +120,30 @@ run = ["osascript -e 'set volume output volume 70'"]
 launch = ["spotify", "discord", "steam"]
 quit = ["slack", "code", "zoom"]
 run = ["pactl set-sink-volume @DEFAULT_SINK@ 70%"]
+
+# ─────────────────────────────────────────────────────────────── automation
+# Needs the background daemon:  modeswitch daemon install
+
+[[schedule]]
+mode = "work"
+at = "09:00"
+days = ["weekdays"]
+
+[[schedule]]
+mode = "focus"
+at = "14:00"
+days = ["mon", "wed", "fri"]
+for = "90m"          # back to the previous mode afterwards
+
+[[schedule]]
+mode = "chill"
+at = "18:30"
+days = ["weekdays"]
+
+# Switch to "meeting" while a calendar event is running (secret iCal URL from
+# Google Calendar → Settings → Integrate calendar, or Outlook → Publish).
+# [calendar]
+# ics = "https://calendar.google.com/calendar/ical/.../basic.ics"
+# mode = "meeting"
+# keywords = ["standup", "sync", "1:1"]   # optional: only matching titles
+# lead_minutes = 1
