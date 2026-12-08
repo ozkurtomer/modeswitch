@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>modeswitch: switch your whole desktop with one command</title>
+<meta name="description" content="One command to switch your whole desktop between work, focus, meeting and chill modes, with a real undo. macOS, Linux and Windows.">
+<meta property="og:title" content="modeswitch">
+<meta property="og:description" content="One command to switch your whole desktop between work, focus, meeting and chill modes, with a real undo. macOS, Linux and Windows.">
+<meta property="og:image" content="https://ozkurtomer.github.io/modeswitch/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--bg:#0b0f17;--card:#121826;--text:#e6ebf4;--muted:#9aa5ba;--border:#222b3d;--a:#facc15;--a2:#fb923c}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--a)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+.brand{font-weight:800;font-size:18px;color:var(--text);text-decoration:none}
+nav .links a{color:var(--muted);text-decoration:none;margin-left:18px;font-size:15px}nav .links a:hover{color:var(--text)}
+header{text-align:center;padding:44px 0 10px;position:relative}
+header:before{content:"";position:absolute;inset:-40px 0 auto;height:420px;background:radial-gradient(600px 260px at 50% 0,color-mix(in srgb,var(--a) 22%,transparent),transparent);z-index:-1}
+.badge{display:inline-block;border:1px solid var(--border);border-radius:99px;padding:4px 12px;color:var(--muted);font-size:13px;margin-bottom:18px}
+h1{font-size:clamp(32px,5.4vw,56px);line-height:1.1;margin:0 0 16px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(90deg,var(--a),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:19px;max-width:720px;margin:0 auto 28px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none}
+.btn.primary{background:var(--a);color:#0b0f17}.btn.ghost{border:1px solid var(--border);color:var(--text)}
+.hero{margin:40px auto 0;max-width:880px;border-radius:14px;overflow:hidden;border:1px solid var(--border);box-shadow:0 24px 70px #0009}
+.hero img{width:100%;display:block}
+section{padding:60px 0}
+h2{font-size:30px;margin:0 0 26px;text-align:center;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px}
+.card .ic{font-size:26px}.card h3{margin:8px 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:15px}
+.install{max-width:760px;margin:0 auto}.install h3{margin:22px 0 8px;font-size:16px;color:var(--muted)}
+pre{position:relative;background:#070a10;border:1px solid var(--border);border-radius:10px;padding:14px 70px 14px 14px;overflow:auto;margin:0}
+code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cfe3ff;white-space:pre}
+.copy{position:absolute;top:8px;right:8px;background:var(--card);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}
+footer{border-top:1px solid var(--border);padding:28px 0;color:var(--muted);font-size:14px;text-align:center}
+footer a{margin:0 8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="brand" href="#">⚡ modeswitch</a>
+<div class="links"><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/ozkurtomer/modeswitch">GitHub</a></div></nav>
+<header>
+  <div class="badge">Go · single binary · macOS · Linux · Windows</div>
+  <h1>One command.<br><span>Your whole desktop changes mood.</span></h1>
+  <p class="lead">Launch the apps you need, gently close the ones you don't, open your tabs, silence notifications and run your scripts. Then undo it all with <code>modeswitch back</code>.</p>
+  <div class="cta"><a class="btn primary" href="#install">Get started</a><a class="btn ghost" href="https://github.com/ozkurtomer/modeswitch">★ Star on GitHub</a></div>
+  <div class="hero"><img src="demo.gif" alt="modeswitch dry-run, switching to work mode, status and rollback"></div>
+</header>
+<section id="features"><h2>Why modeswitch?</h2><div class="grid"><div class="card"><div class="ic">⚡</div><h3>One command, whole context</h3><p>Apps, browser tabs, Do Not Disturb, window layouts and shell scripts, described in one readable TOML file.</p></div><div class="card"><div class="ic">🫶</div><h3>Gentle by default</h3><p>Apps are asked to quit so they can save your work. Nothing is force-killed unless you opt in.</p></div><div class="card"><div class="ic">↩️</div><h3>Real rollback</h3><p>Every change is journaled. <code>modeswitch back</code> reverts exactly what changed, nothing more.</p></div><div class="card"><div class="ic">👀</div><h3>Dry-run everything</h3><p><code>--dry-run</code> shows the plan without touching a thing.</p></div><div class="card"><div class="ic">⏱️</div><h3>Timed and automatic</h3><p><code>modeswitch focus --for 50m</code>, schedules, and calendar-driven meeting mode.</p></div><div class="card"><div class="ic">🪄</div><h3>Starts itself</h3><p><code>modeswitch init</code> scans the apps you have open and writes a starter config.</p></div></div></section>
+<section><h2>Every mode at a glance</h2><div class="hero" style="margin-top:0"><img src="features.gif" alt="modeswitch features"></div></section>
+<section id="install" class="install"><h2>Install</h2><h3>macOS / Linux</h3><pre><code>curl -fsSL https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.sh | sh</code><button class="copy" aria-label="Copy">Copy</button></pre><h3>Homebrew</h3><pre><code>brew tap ozkurtomer/modeswitch https://github.com/ozkurtomer/modeswitch
+brew install --cask modeswitch</code><button class="copy" aria-label="Copy">Copy</button></pre><h3>Scoop (Windows)</h3><pre><code>scoop bucket add modeswitch https://github.com/ozkurtomer/modeswitch
+scoop install modeswitch</code><button class="copy" aria-label="Copy">Copy</button></pre><h3>Windows (PowerShell)</h3><pre><code>irm https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.ps1 | iex</code><button class="copy" aria-label="Copy">Copy</button></pre><h3>Go</h3><pre><code>go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest</code><button class="copy" aria-label="Copy">Copy</button></pre></section>
+</div>
+<footer>MIT · <a href="https://github.com/ozkurtomer/modeswitch">GitHub</a><a href="https://github.com/ozkurtomer/modeswitch/releases/latest">Releases</a> · Made by <a href="https://github.com/ozkurtomer">Ömer Özkurt</a></footer>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)})</script>
+</body>
+</html>
