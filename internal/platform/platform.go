@@ -34,8 +34,11 @@ type Platform interface {
 	DND(ctx context.Context) (bool, error)
 	// SetDND turns Do Not Disturb on or off.
 	SetDND(ctx context.Context, on bool) error
-	// Shell runs a shell command and returns its combined output.
-	Shell(ctx context.Context, command string) (string, error)
+	// Shell runs a shell command with extra environment variables
+	// ("KEY=value") and returns its combined output.
+	Shell(ctx context.Context, command string, env []string) (string, error)
+	// Notify shows a desktop notification (best effort).
+	Notify(ctx context.Context, title, body string) error
 	// Doctor reports which capabilities are available.
 	Doctor(ctx context.Context) []Check
 }
@@ -125,6 +128,18 @@ type runner func(ctx context.Context, name string, args ...string) (string, erro
 
 func execRun(ctx context.Context, name string, args ...string) (string, error) {
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	res := strings.TrimSpace(string(out))
+	if err != nil && res != "" {
+		return res, errors.New(err.Error() + ": " + firstLine(res))
+	}
+	return res, err
+}
+
+// shellExec runs name with args and extra env, like execRun.
+func shellExec(ctx context.Context, env []string, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
 	res := strings.TrimSpace(string(out))
 	if err != nil && res != "" {
 		return res, errors.New(err.Error() + ": " + firstLine(res))

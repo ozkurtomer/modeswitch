@@ -196,8 +196,16 @@ func (l *linux) SetDND(ctx context.Context, on bool) error {
 	return fmt.Errorf("%w: needs GNOME (gsettings) or dunst; use a run hook instead", ErrUnsupported)
 }
 
-func (l *linux) Shell(ctx context.Context, command string) (string, error) {
-	return l.run(ctx, userShell(l.opts.Shell), "-c", command)
+func (l *linux) Shell(ctx context.Context, command string, env []string) (string, error) {
+	return shellExec(ctx, env, userShell(l.opts.Shell), "-c", command)
+}
+
+func (l *linux) Notify(ctx context.Context, title, body string) error {
+	if !have("notify-send") {
+		return ErrUnsupported
+	}
+	_, err := l.run(ctx, "notify-send", "--app-name=modeswitch", title, body)
+	return err
 }
 
 func (l *linux) Doctor(ctx context.Context) []Check {

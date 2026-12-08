@@ -22,7 +22,7 @@ const EnvConfigPath = "MODESWITCH_CONFIG"
 var ReservedNames = map[string]bool{
 	"status": true, "back": true, "init": true, "list": true, "ls": true,
 	"doctor": true, "edit": true, "help": true, "version": true,
-	"completion": true, "switch": true,
+	"completion": true, "switch": true, "check": true, "undo": true, "prev": true,
 }
 
 var nameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
@@ -42,6 +42,8 @@ type Settings struct {
 	Browser string `toml:"browser"`
 	// Seconds to wait for an app to quit gracefully.
 	QuitGraceSeconds int `toml:"quit_grace_seconds"`
+	// Show a desktop notification after each switch.
+	Notify bool `toml:"notify"`
 	// Force-kill apps that ignore the graceful quit request.
 	ForceQuit bool `toml:"force_quit"`
 	// Per-command timeout for run / on_exit hooks.

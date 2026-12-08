@@ -17,6 +17,10 @@ type Fake struct {
 	Calls    []string
 	Outputs  map[string]string
 	URLsSeen []string
+	// LastEnv is the env passed to the most recent Shell call.
+	LastEnv []string
+	// Notifications records Notify calls as "title: body".
+	Notifications []string
 }
 
 // NewFake returns a fake with the given running apps.
@@ -85,9 +89,19 @@ func (f *Fake) SetDND(ctx context.Context, on bool) error {
 	return nil
 }
 
-func (f *Fake) Shell(ctx context.Context, command string) (string, error) {
+func (f *Fake) Shell(ctx context.Context, command string, env []string) (string, error) {
 	err := f.record("shell:" + command)
+	f.mu.Lock()
+	f.LastEnv = append([]string(nil), env...)
+	f.mu.Unlock()
 	return f.Outputs[command], err
+}
+
+func (f *Fake) Notify(ctx context.Context, title, body string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Notifications = append(f.Notifications, title+": "+body)
+	return nil
 }
 
 func (f *Fake) Doctor(ctx context.Context) []Check {

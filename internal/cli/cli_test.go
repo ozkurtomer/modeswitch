@@ -144,3 +144,48 @@ func TestInitWritesValidConfig(t *testing.T) {
 		t.Fatalf("profiles: %v", cfg.Names())
 	}
 }
+
+func TestSkipAndCheck(t *testing.T) {
+	dir := writeCfg(t)
+	fake := platform.NewFake("Discord")
+	if _, err := run(t, fake, dir, "work", "--skip", "apps"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range fake.Calls {
+		if strings.HasPrefix(c, "launch:") || strings.HasPrefix(c, "quit:") {
+			t.Fatalf("--skip apps ignored: %v", fake.Calls)
+		}
+	}
+	if _, err := run(t, fake, dir, "work", "--only", "nonsense"); err == nil {
+		t.Fatal("expected error for unknown step type")
+	}
+	out, err := run(t, fake, dir, "check")
+	if err != nil || !strings.Contains(out, "is valid") || !strings.Contains(out, "1 launch") {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+}
+
+func TestNotifyAndLock(t *testing.T) {
+	dir := writeCfg(t)
+	cfgPath := filepath.Join(dir, "profiles.toml")
+	data, _ := os.ReadFile(cfgPath)
+	os.WriteFile(cfgPath, append([]byte("[settings]\nnotify = true\n"), data...), 0o644)
+
+	fake := platform.NewFake()
+	if _, err := run(t, fake, dir, "chill"); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.Notifications) != 1 || !strings.HasPrefix(fake.Notifications[0], "chill active") {
+		t.Fatalf("notifications: %v", fake.Notifications)
+	}
+
+	lock := filepath.Join(dir, "modeswitch.lock")
+	os.WriteFile(lock, []byte("1"), 0o644)
+	if _, err := run(t, fake, dir, "work"); err == nil || !strings.Contains(err.Error(), "already running") {
+		t.Fatalf("expected lock error, got %v", err)
+	}
+	// Dry runs never need the lock.
+	if _, err := run(t, fake, dir, "work", "--dry-run"); err != nil {
+		t.Fatalf("dry-run blocked by lock: %v", err)
+	}
+}

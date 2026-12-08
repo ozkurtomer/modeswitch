@@ -62,6 +62,7 @@ type app struct {
 	statePath  string
 	noColor    bool
 	dryRun     bool
+	only, skip []string
 
 	out *ui.Printer
 }
@@ -112,7 +113,7 @@ profile file. Every change is recorded, so ` + "`modeswitch back`" + ` undoes it
 	pf.StringVarP(&a.configPath, "config", "c", "", "path to profiles.toml (default "+config.DefaultPath()+")")
 	pf.StringVar(&a.statePath, "state", "", "path to the state file (default "+state.DefaultPath()+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "disable colored output")
-	root.Flags().BoolVarP(&a.dryRun, "dry-run", "n", false, "show what would happen without changing anything")
+	a.switchFlags(root)
 
 	root.AddCommand(
 		a.switchCmd(),
@@ -122,6 +123,7 @@ profile file. Every change is recorded, so ` + "`modeswitch back`" + ` undoes it
 		a.initCmd(),
 		a.doctorCmd(),
 		a.editCmd(),
+		a.checkCmd(),
 	)
 	return root
 }
@@ -168,25 +170,44 @@ func (a *app) engine(cfg *config.Config) *engine.Engine {
 }
 
 func (a *app) switchCmd() *cobra.Command {
-	var dry bool
 	cmd := &cobra.Command{
 		Use:               "switch <mode>",
 		Short:             "Switch to a mode (same as `modeswitch <mode>`)",
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: a.completeModes,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			a.dryRun = a.dryRun || dry
 			return a.runSwitch(cmd.Context(), args[0])
 		},
 	}
-	cmd.Flags().BoolVarP(&dry, "dry-run", "n", false, "show what would happen without changing anything")
+	a.switchFlags(cmd)
 	return cmd
+}
+
+func (a *app) switchFlags(cmd *cobra.Command) {
+	cmd.Flags().BoolVarP(&a.dryRun, "dry-run", "n", false, "show what would happen without changing anything")
+	cmd.Flags().StringSliceVar(&a.only, "only", nil, "run only these step types (apps, launch, quit, urls, dnd, run, on_exit, hooks)")
+	cmd.Flags().StringSliceVar(&a.skip, "skip", nil, "skip these step types, e.g. --skip urls,hooks")
 }
 
 func (a *app) runSwitch(ctx context.Context, mode string) error {
 	cfg, err := a.loadConfig()
 	if err != nil {
 		return err
+	}
+	only, err := engine.ParseKinds(a.only)
+	if err != nil {
+		return err
+	}
+	skip, err := engine.ParseKinds(a.skip)
+	if err != nil {
+		return err
+	}
+	if !a.dryRun {
+		unlock, err := state.Lock(a.stPath())
+		if err != nil {
+			return err
+		}
+		defer unlock()
 	}
 	eng := a.engine(cfg)
 	start := time.Now()
@@ -210,11 +231,25 @@ func (a *app) runSwitch(ctx context.Context, mode string) error {
 		a.out.Warnf("%s", w)
 	}
 
+	plan.Filter(only, skip)
 	res, err := eng.Apply(ctx, plan, a.dryRun)
 	if err != nil {
 		return err
 	}
+	a.notify(ctx, cfg, eng, res, plan.Icon, plan.Mode, "active")
 	return a.summary(res, plan.Mode, a.dryRun, time.Since(start), "active")
+}
+
+// notify shows a desktop notification when enabled in settings.
+func (a *app) notify(ctx context.Context, cfg *config.Config, eng *engine.Engine, res *engine.Result, icon, mode, verb string) {
+	if !cfg.Settings.Notify || a.dryRun || res == nil {
+		return
+	}
+	body := fmt.Sprintf("%d done · %d skipped", res.Done, res.Skipped)
+	if res.Failed > 0 {
+		body = fmt.Sprintf("%d step(s) failed — run modeswitch status", res.Failed)
+	}
+	_ = eng.P.Notify(ctx, strings.TrimSpace(icon+" "+mode+" "+verb), body)
 }
 
 func (a *app) summary(res *engine.Result, mode string, dry bool, took time.Duration, verb string) error {
@@ -272,7 +307,7 @@ func (a *app) completeModes(cmd *cobra.Command, args []string, toComplete string
 
 // suggest returns the closest mode or sub-command name for a typo.
 func (a *app) suggest(input string, cfg *config.Config) string {
-	candidates := append(cfg.Names(), "status", "back", "list", "init", "doctor", "edit")
+	candidates := append(cfg.Names(), "status", "back", "list", "init", "doctor", "edit", "check")
 	best, bestDist := "", 3
 	for _, c := range candidates {
 		if d := levenshtein(strings.ToLower(input), strings.ToLower(c)); d < bestDist {

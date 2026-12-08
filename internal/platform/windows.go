@@ -90,15 +90,27 @@ func (w *windows) SetDND(ctx context.Context, on bool) error {
 	return fmt.Errorf("%w: Windows has no public Focus Assist API; use a run hook", ErrUnsupported)
 }
 
-func (w *windows) Shell(ctx context.Context, command string) (string, error) {
+func (w *windows) Shell(ctx context.Context, command string, env []string) (string, error) {
 	switch strings.ToLower(w.opts.Shell) {
 	case "powershell", "pwsh":
-		return w.run(ctx, w.opts.Shell, "-NoProfile", "-Command", command)
+		return shellExec(ctx, env, w.opts.Shell, "-NoProfile", "-Command", command)
 	case "":
-		return w.run(ctx, "cmd", "/C", command)
+		return shellExec(ctx, env, "cmd", "/C", command)
 	default:
-		return w.run(ctx, w.opts.Shell, "-c", command)
+		return shellExec(ctx, env, w.opts.Shell, "-c", command)
 	}
+}
+
+// Notify uses a balloon tip from Windows Forms (no extra modules needed).
+func (w *windows) Notify(ctx context.Context, title, body string) error {
+	esc := func(s string) string { return strings.ReplaceAll(s, "'", "''") }
+	script := `Add-Type -AssemblyName System.Windows.Forms;` +
+		`$n = New-Object System.Windows.Forms.NotifyIcon;` +
+		`$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true;` +
+		`$n.ShowBalloonTip(4000, '` + esc(title) + `', '` + esc(body) + `', 'None');` +
+		`Start-Sleep -Seconds 4; $n.Dispose()`
+	_, err := w.run(ctx, "powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script)
+	return err
 }
 
 func (w *windows) Doctor(ctx context.Context) []Check {

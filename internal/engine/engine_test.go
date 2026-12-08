@@ -190,3 +190,52 @@ func contains(list []string, s string) bool {
 	}
 	return false
 }
+
+func TestHookEnv(t *testing.T) {
+	ctx := context.Background()
+	e, fake, _ := setup(t)
+	e.Switch(ctx, "work", false)
+	if got := strings.Join(fake.LastEnv, " "); got != "MODESWITCH_MODE=work MODESWITCH_FROM= MODESWITCH_ACTION=enter" {
+		t.Fatalf("enter env: %s", got)
+	}
+	fake.Calls = nil
+	e.Switch(ctx, "chill", false)
+	// chill has no run hooks, so the last shell call was work's on_exit.
+	if got := strings.Join(fake.LastEnv, " "); got != "MODESWITCH_MODE=chill MODESWITCH_FROM=work MODESWITCH_ACTION=exit" {
+		t.Fatalf("exit env: %s", got)
+	}
+}
+
+func TestFilter(t *testing.T) {
+	ctx := context.Background()
+	e, fake, _ := setup(t)
+	plan, err := e.Plan(ctx, "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	skip, err := ParseKinds([]string{"urls", "hooks"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Filter(nil, skip)
+	if _, err := e.Apply(ctx, plan, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range fake.Calls {
+		if strings.HasPrefix(c, "url:") || strings.HasPrefix(c, "shell:") {
+			t.Fatalf("filtered step ran: %v", fake.Calls)
+		}
+	}
+
+	only, _ := ParseKinds([]string{"dnd"})
+	plan2, _ := e.Plan(ctx, "chill")
+	plan2.Filter(only, nil)
+	for _, a := range plan2.Actions {
+		if a.Kind != KindDND && !a.Skip {
+			t.Fatalf("--only dnd left %s active", a.Kind)
+		}
+	}
+	if _, err := ParseKinds([]string{"bogus"}); err == nil {
+		t.Fatal("expected error for unknown kind")
+	}
+}

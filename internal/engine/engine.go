@@ -59,8 +59,78 @@ type Plan struct {
 	Actions []Action
 	// Warnings are non-fatal problems found while planning.
 	Warnings []string
+	// Rollback is true for plans produced by BackPlan.
+	Rollback bool
 
 	dndBefore *bool
+}
+
+// hookEnv is the environment passed to run / on_exit commands so scripts
+// can react to the switch.
+func (p *Plan) hookEnv(k Kind) []string {
+	action := "enter"
+	switch {
+	case k == KindExitHook:
+		action = "exit"
+	case p.Rollback:
+		action = "back"
+	}
+	return []string{
+		"MODESWITCH_MODE=" + p.Mode,
+		"MODESWITCH_FROM=" + p.From,
+		"MODESWITCH_ACTION=" + action,
+	}
+}
+
+// kindAliases maps user-facing names for --only / --skip to action kinds.
+var kindAliases = map[string][]Kind{
+	"dnd":     {KindDND},
+	"quit":    {KindQuit},
+	"launch":  {KindLaunch},
+	"apps":    {KindLaunch, KindQuit},
+	"open":    {KindURL},
+	"urls":    {KindURL},
+	"run":     {KindRun},
+	"on_exit": {KindExitHook},
+	"hooks":   {KindRun, KindExitHook},
+}
+
+// ParseKinds turns names such as "apps,urls" into kinds.
+func ParseKinds(names []string) ([]Kind, error) {
+	var out []Kind
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if n == "" {
+			continue
+		}
+		ks, ok := kindAliases[n]
+		if !ok {
+			return nil, fmt.Errorf("unknown step type %q (use: apps, launch, quit, urls, dnd, run, on_exit, hooks)", n)
+		}
+		out = append(out, ks...)
+	}
+	return out, nil
+}
+
+// Filter marks actions as skipped. With only set, everything else is
+// skipped; kinds in skip are always skipped.
+func (p *Plan) Filter(only, skip []Kind) {
+	has := func(list []Kind, k Kind) bool {
+		for _, x := range list {
+			if x == k {
+				return true
+			}
+		}
+		return false
+	}
+	for i, a := range p.Actions {
+		if a.Skip {
+			continue
+		}
+		if (len(only) > 0 && !has(only, a.Kind)) || has(skip, a.Kind) {
+			p.Actions[i].Skip, p.Actions[i].Reason = true, "filtered out"
+		}
+	}
 }
 
 // Reporter receives one line per executed (or planned) step.
@@ -170,7 +240,7 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 // file is left untouched.
 func (e *Engine) Apply(ctx context.Context, plan *Plan, dryRun bool) (*Result, error) {
 	snap := state.Snapshot{Mode: plan.Mode, ActivatedAt: time.Now()}
-	res := e.execute(ctx, plan.Actions, dryRun, func(a Action) {
+	res := e.execute(ctx, plan, dryRun, func(a Action) {
 		switch a.Kind {
 		case KindLaunch:
 			snap.Launched = append(snap.Launched, a.Target)
@@ -226,7 +296,7 @@ func (e *Engine) BackPlan(ctx context.Context) (*Plan, error) {
 		return nil, ErrNoActiveMode
 	}
 	cur := st.Current
-	plan := &Plan{Mode: st.Previous(), From: cur.Mode}
+	plan := &Plan{Mode: st.Previous(), From: cur.Mode, Rollback: true}
 	if prof, err := e.Cfg.Resolve(cur.Mode, e.GOOS); err == nil {
 		for _, c := range prof.OnExit {
 			plan.Actions = append(plan.Actions, Action{Kind: KindExitHook, Target: c})
@@ -271,7 +341,7 @@ func (e *Engine) Back(ctx context.Context, dryRun bool) (*Plan, *Result, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	res := e.execute(ctx, plan.Actions, dryRun, nil)
+	res := e.execute(ctx, plan, dryRun, nil)
 	if dryRun {
 		return plan, res, nil
 	}
@@ -284,10 +354,10 @@ func (e *Engine) Back(ctx context.Context, dryRun bool) (*Plan, *Result, error) 
 }
 
 // execute runs actions one by one; failures are reported, never fatal.
-func (e *Engine) execute(ctx context.Context, actions []Action, dryRun bool, onSuccess func(Action)) *Result {
+func (e *Engine) execute(ctx context.Context, plan *Plan, dryRun bool, onSuccess func(Action)) *Result {
 	res := &Result{}
 	grace := time.Duration(e.Cfg.Settings.QuitGraceSeconds) * time.Second
-	for _, a := range actions {
+	for _, a := range plan.Actions {
 		verb := string(a.Kind)
 		if a.Skip {
 			res.Skipped++
@@ -311,7 +381,7 @@ func (e *Engine) execute(ctx context.Context, actions []Action, dryRun bool, onS
 		case KindDND:
 			err = e.P.SetDND(ctx, a.DNDOn)
 		case KindRun, KindExitHook:
-			note, err = e.runHook(ctx, a.Target)
+			note, err = e.runHook(ctx, a.Target, plan.hookEnv(a.Kind))
 		}
 		if errors.Is(err, platform.ErrUnsupported) {
 			res.Unsupported++
@@ -333,11 +403,11 @@ func (e *Engine) execute(ctx context.Context, actions []Action, dryRun bool, onS
 	return res
 }
 
-func (e *Engine) runHook(ctx context.Context, command string) (string, error) {
+func (e *Engine) runHook(ctx context.Context, command string, env []string) (string, error) {
 	timeout := time.Duration(e.Cfg.Settings.CommandTimeoutSeconds) * time.Second
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	out, err := e.P.Shell(cctx, command)
+	out, err := e.P.Shell(cctx, command, env)
 	if cctx.Err() == context.DeadlineExceeded {
 		return "", fmt.Errorf("timed out after %s", timeout)
 	}

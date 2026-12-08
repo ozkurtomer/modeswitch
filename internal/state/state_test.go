@@ -1,6 +1,7 @@
 package state
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -58,4 +59,32 @@ func TestCorruptFileIsIgnored(t *testing.T) {
 	if err != nil || s.Current != nil {
 		t.Fatalf("corrupt: %v %+v", err, s)
 	}
+}
+
+func TestLock(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	unlock, err := Lock(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Lock(statePath); !errors.Is(err, ErrLocked) {
+		t.Fatalf("second lock should fail, got %v", err)
+	}
+	unlock()
+	unlock2, err := Lock(statePath)
+	if err != nil {
+		t.Fatalf("relock after unlock: %v", err)
+	}
+	unlock2()
+
+	// A stale lock is taken over.
+	lockPath := filepath.Join(filepath.Dir(statePath), "modeswitch.lock")
+	os.WriteFile(lockPath, []byte("1"), 0o644)
+	old := time.Now().Add(-time.Hour)
+	os.Chtimes(lockPath, old, old)
+	unlock3, err := Lock(statePath)
+	if err != nil {
+		t.Fatalf("stale lock not taken over: %v", err)
+	}
+	unlock3()
 }

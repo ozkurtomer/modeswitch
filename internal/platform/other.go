@@ -40,6 +40,8 @@ func (g *generic) OpenURL(ctx context.Context, url, browser string) error {
 func (g *generic) DND(ctx context.Context) (bool, error)     { return false, ErrUnsupported }
 func (g *generic) SetDND(ctx context.Context, on bool) error { return ErrUnsupported }
 func (g *generic) Doctor(ctx context.Context) []Check        { return nil }
-func (g *generic) Shell(ctx context.Context, c string) (string, error) {
-	return g.run(ctx, userShell(g.opts.Shell), "-c", c)
+func (g *generic) Shell(ctx context.Context, c string, env []string) (string, error) {
+	return shellExec(ctx, env, userShell(g.opts.Shell), "-c", c)
 }
+
+func (g *generic) Notify(ctx context.Context, title, body string) error { return ErrUnsupported }

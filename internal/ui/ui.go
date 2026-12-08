@@ -46,7 +46,7 @@ func colorSupported(f *os.File) bool {
 	if err != nil {
 		return false
 	}
-	return info.Mode()&os.ModeCharDevice != 0
+	return info.Mode()&os.ModeCharDevice != 0 && enableVT(f)
 }
 
 func (p *Printer) paint(code, s string) string {

@@ -117,6 +117,7 @@ func Generate(d Detected, goos string) string {
 quit_grace_seconds = 5         # how long apps get to close gracefully
 force_quit = false             # kill apps that ignore the quit request
 command_timeout_seconds = 60   # per run / on_exit command
+notify = false                 # desktop notification after each switch
 `)
 	if goos == "darwin" {
 		b.WriteString(`# macOS Focus is toggled through two Shortcuts you create once

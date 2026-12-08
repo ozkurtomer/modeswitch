@@ -104,8 +104,13 @@ func (d *darwin) SetDND(ctx context.Context, on bool) error {
 	return nil
 }
 
-func (d *darwin) Shell(ctx context.Context, command string) (string, error) {
-	return d.run(ctx, userShell(d.opts.Shell), "-c", command)
+func (d *darwin) Shell(ctx context.Context, command string, env []string) (string, error) {
+	return shellExec(ctx, env, userShell(d.opts.Shell), "-c", command)
+}
+
+func (d *darwin) Notify(ctx context.Context, title, body string) error {
+	_, err := d.run(ctx, "osascript", "-e", fmt.Sprintf("display notification %q with title %q", body, title))
+	return err
 }
 
 func (d *darwin) Doctor(ctx context.Context) []Check {

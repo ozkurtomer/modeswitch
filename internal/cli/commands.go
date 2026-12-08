@@ -111,6 +111,13 @@ func (a *app) backCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if !dry {
+				unlock, err := state.Lock(a.stPath())
+				if err != nil {
+					return err
+				}
+				defer unlock()
+			}
 			eng := a.engine(cfg)
 			start := time.Now()
 			plan, err := eng.BackPlan(cmd.Context())
@@ -138,6 +145,8 @@ func (a *app) backCmd() *cobra.Command {
 			if name == "" {
 				name = "original desktop"
 			}
+			a.dryRun = dry
+			a.notify(cmd.Context(), cfg, eng, res, plan2.Icon, name, "restored")
 			return a.summary(res, name, dry, time.Since(start), "restored")
 		},
 	}
@@ -376,4 +385,51 @@ func nonNil(l []string) []string {
 		return []string{}
 	}
 	return l
+}
+
+// ---------------------------------------------------------------- check
+
+func (a *app) checkCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "check",
+		Short: "Validate profiles.toml and show what every mode resolves to",
+		Long: `Validates the config file and resolves every mode (inheritance and per-OS
+overrides) for macOS, Linux and Windows. Exits non-zero on errors, so it is
+handy in CI for dotfiles repositories.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := a.loadConfig()
+			if err != nil {
+				return err
+			}
+			a.out.Header("%s is valid", cfg.Path)
+			for _, n := range cfg.Names() {
+				p, err := cfg.Resolve(n, runtime.GOOS)
+				if err != nil {
+					a.out.Step("fail", "mode", n, err.Error())
+					continue
+				}
+				parts := []string{}
+				add := func(label string, l []string) {
+					if len(l) > 0 {
+						parts = append(parts, fmt.Sprintf("%d %s", len(l), label))
+					}
+				}
+				add("launch", p.Launch)
+				add("quit", p.Quit)
+				add("urls", p.URLs)
+				add("run", p.Run)
+				add("on_exit", p.OnExit)
+				if p.DND != nil {
+					parts = append(parts, "dnd "+map[bool]string{true: "on", false: "off"}[*p.DND])
+				}
+				if len(parts) == 0 {
+					a.out.Step("warn", "mode", strings.TrimSpace(p.Icon+" "+n), "does nothing yet")
+					continue
+				}
+				a.out.Step("ok", "mode", strings.TrimSpace(p.Icon+" "+n), strings.Join(parts, " · "))
+			}
+			return nil
+		},
+	}
 }
