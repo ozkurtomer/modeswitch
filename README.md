@@ -121,6 +121,7 @@ $ modeswitch chill --dry-run
 |---|---|
 | 🍎🐧 **macOS / Linux** | `curl -fsSL https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.sh \| sh` |
 | 🍺 **Homebrew** (macOS) | `brew tap ozkurtomer/modeswitch https://github.com/ozkurtomer/modeswitch && brew install --cask modeswitch` |
+| 🪣 **Scoop** (Windows) | `scoop bucket add modeswitch https://github.com/ozkurtomer/modeswitch; scoop install modeswitch` |
 | 🪟 **Windows** (PowerShell) | `irm https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.ps1 \| iex` |
 | 🐹 **Go** (any OS, 1.22+) | `go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest` |
 | 📦 **Binaries** | Download from [Releases](https://github.com/ozkurtomer/modeswitch/releases/latest) — macOS, Linux, Windows · amd64 & arm64 |

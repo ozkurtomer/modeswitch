@@ -1,0 +1,17 @@
+{
+    "version": "0.3.0",
+    "description": "Switch your whole desktop between work, focus, meeting and chill modes",
+    "homepage": "https://github.com/ozkurtomer/modeswitch",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ozkurtomer/modeswitch/releases/download/v0.3.0/modeswitch_windows_amd64.zip",
+            "hash": "f704293d789dbaa660e13617134c3a43f487a766a76251d088c2e0d0e95c8c04"
+        },
+        "arm64": {
+            "url": "https://github.com/ozkurtomer/modeswitch/releases/download/v0.3.0/modeswitch_windows_arm64.zip",
+            "hash": "92a9bdccc7288eb33f81286aa844adea833cd0e1e7064326936c5f53d1be4c82"
+        }
+    },
+    "bin": "modeswitch.exe"
+}
