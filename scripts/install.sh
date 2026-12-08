@@ -8,7 +8,7 @@ BIN_DIR="${MODESWITCH_BIN_DIR:-/usr/local/bin}"
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 case "$os" in
   darwin|linux) ;;
-  *) echo "Unsupported OS: $os (on Windows use: go install or scoop)"; exit 1 ;;
+  *) echo "Unsupported OS: $os (on Windows use scripts/install.ps1)"; exit 1 ;;
 esac
 
 arch=$(uname -m)
@@ -25,6 +25,7 @@ trap 'rm -rf "$tmp"' EXIT
 echo "→ Downloading $url"
 curl -fsSL "$url" | tar -xz -C "$tmp"
 
+mkdir -p "$BIN_DIR" 2>/dev/null || true
 if [ -w "$BIN_DIR" ]; then
   install -m 0755 "$tmp/modeswitch" "$BIN_DIR/modeswitch"
 else

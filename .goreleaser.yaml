@@ -7,6 +7,9 @@ before:
     - go mod tidy
     - go test ./...
 
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
 builds:
   - main: ./cmd/modeswitch
     env: [CGO_ENABLED=0]
@@ -34,14 +37,19 @@ changelog:
   filters:
     exclude: ["^docs:", "^test:", "^chore:"]
 
-# Publishes to github.com/ozkurtomer/homebrew-tap (create that repo once and
-# add a HOMEBREW_TAP_GITHUB_TOKEN secret with write access to it).
+# Homebrew cask is published into this same repository (Casks/), so the
+# built-in GITHUB_TOKEN is enough — no extra tap repo or secret needed:
+#   brew tap ozkurtomer/modeswitch https://github.com/ozkurtomer/modeswitch
+#   brew install --cask modeswitch
 homebrew_casks:
   - name: modeswitch
     repository:
       owner: ozkurtomer
-      name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+      name: modeswitch
+      branch: main
+      token: "{{ .Env.GITHUB_TOKEN }}"
+    directory: Casks
+    commit_msg_template: "chore(brew): update cask to {{ .Tag }}"
     homepage: https://github.com/ozkurtomer/modeswitch
     description: Switch your whole desktop between work, focus, meeting and chill modes
     license: MIT
@@ -51,3 +59,25 @@ homebrew_casks:
           if OS.mac?
             system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/modeswitch"]
           end
+
+release:
+  github:
+    owner: ozkurtomer
+    name: modeswitch
+  name_template: "v{{ .Version }}"
+  footer: |
+    ## Install
+
+    ```bash
+    # macOS (Homebrew)
+    brew tap ozkurtomer/modeswitch https://github.com/ozkurtomer/modeswitch && brew install --cask modeswitch
+
+    # macOS / Linux
+    curl -fsSL https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.sh | sh
+
+    # Windows (PowerShell)
+    irm https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.ps1 | iex
+
+    # Any OS with Go
+    go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest
+    ```

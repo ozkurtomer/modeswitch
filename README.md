@@ -13,12 +13,17 @@ silence notifications and run your scripts — then undo it all with `modeswitch
 [![Go Reference](https://pkg.go.dev/badge/github.com/ozkurtomer/modeswitch.svg)](https://pkg.go.dev/github.com/ozkurtomer/modeswitch)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/ozkurtomer/modeswitch?style=social)](https://github.com/ozkurtomer/modeswitch/stargazers)
+
+<img src="assets/demo.gif" alt="modeswitch demo: dry-run, switching to work mode, status and rollback" width="820">
 
 ```bash
 modeswitch work     # 💼  editor + Slack up, Discord & Steam down, DND on
 modeswitch chill    # 🎮  Spotify + Discord up, work apps down, DND off
 modeswitch back     # ↩️  undo the last switch, exactly
 ```
+
+[Install](#install) · [Quick start](#quick-start) · [Configuration](#configuration) · [Commands](#commands) · [How rollback works](#how-rollback-works)
 
 </div>
 
@@ -92,12 +97,13 @@ $ modeswitch chill --dry-run
 
 ## Install
 
-| Method | Command |
+| Platform | Command |
 |---|---|
-| **Homebrew** (macOS / Linux) | `brew install ozkurtomer/tap/modeswitch` |
-| **curl** (macOS / Linux) | `curl -fsSL https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.sh \| sh` |
-| **Go** (any OS, Go 1.22+) | `go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest` |
-| **Binaries** | Grab one from [Releases](https://github.com/ozkurtomer/modeswitch/releases) (macOS, Linux, Windows · amd64 & arm64) |
+| 🍎 **macOS** (Homebrew) | `brew tap ozkurtomer/modeswitch https://github.com/ozkurtomer/modeswitch && brew install --cask modeswitch` |
+| 🍎🐧 **macOS / Linux** | `curl -fsSL https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.sh \| sh` |
+| 🪟 **Windows** (PowerShell) | `irm https://raw.githubusercontent.com/ozkurtomer/modeswitch/main/scripts/install.ps1 \| iex` |
+| 🐹 **Go** (any OS, 1.22+) | `go install github.com/ozkurtomer/modeswitch/cmd/modeswitch@latest` |
+| 📦 **Binaries** | Download from [Releases](https://github.com/ozkurtomer/modeswitch/releases/latest) — macOS, Linux, Windows · amd64 & arm64 |
 
 Then enable tab completion for your mode names (optional):
 
@@ -355,6 +361,7 @@ make build    # ./bin/modeswitch
 ```
 
 New OS backends, desktop-environment DND support and app-name mappings for `init` are especially welcome.
+See [CONTRIBUTING.md](CONTRIBUTING.md) — and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

@@ -1,0 +1,22 @@
+name: ✨ Feature request
+description: Suggest an idea for modeswitch
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to automate?
+      description: Describe the ritual you do by hand today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How could it look in profiles.toml?
+      render: toml
+  - type: dropdown
+    id: os
+    attributes:
+      label: Which OS does this concern?
+      multiple: true
+      options: [macOS, Linux, Windows, All]
