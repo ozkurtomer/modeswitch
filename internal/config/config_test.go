@@ -128,3 +128,28 @@ func TestDefaultPathEnv(t *testing.T) {
 		t.Fatal(DefaultPath())
 	}
 }
+
+// The shipped example must stay valid and behave as documented.
+func TestExampleFile(t *testing.T) {
+	cfg, err := Load(filepath.Join("..", "..", "examples", "profiles.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		f, err := cfg.Resolve("focus", goos)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range f.Launch {
+			if strings.EqualFold(a, "slack") {
+				t.Fatalf("%s: focus must not launch Slack: %v", goos, f.Launch)
+			}
+		}
+		if len(f.URLs) != 0 {
+			t.Fatalf("%s: focus clears urls, got %v", goos, f.URLs)
+		}
+		if !strings.Contains(strings.Join(f.Quit, ","), "Discord") {
+			t.Fatalf("%s: focus should inherit quit list from calm: %v", goos, f.Quit)
+		}
+	}
+}

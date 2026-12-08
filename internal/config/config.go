@@ -296,27 +296,26 @@ func (c *Config) Resolve(name, goos string) (*Profile, error) {
 			v := *link.DND
 			out.DND = &v
 		}
-		out.Launch = appendUnique(out.Launch, link.Launch...)
-		out.Quit = appendUnique(out.Quit, link.Quit...)
-		out.URLs = appendUnique(out.URLs, link.URLs...)
-		out.Run = append(out.Run, link.Run...)
-		out.OnExit = append(out.OnExit, link.OnExit...)
+		// A child's quit list removes inherited launches and vice versa.
+		out.Launch = removeApps(out.Launch, link.Quit)
+		out.Quit = removeApps(out.Quit, link.Launch)
+		out.Launch = mergeList(out.Launch, link.Launch, true)
+		out.Quit = mergeList(out.Quit, link.Quit, true)
+		out.URLs = mergeList(out.URLs, link.URLs, true)
+		out.Run = mergeList(out.Run, link.Run, false)
+		out.OnExit = mergeList(out.OnExit, link.OnExit, false)
 		if ov := link.OS[goos]; ov != nil {
-			if ov.Launch != nil {
-				out.Launch = append([]string(nil), ov.Launch...)
+			// OS overrides replace the merged list entirely.
+			replace := func(dst *[]string, src []string) {
+				if src != nil {
+					*dst = append([]string{}, src...)
+				}
 			}
-			if ov.Quit != nil {
-				out.Quit = append([]string(nil), ov.Quit...)
-			}
-			if ov.URLs != nil {
-				out.URLs = append([]string(nil), ov.URLs...)
-			}
-			if ov.Run != nil {
-				out.Run = append([]string(nil), ov.Run...)
-			}
-			if ov.OnExit != nil {
-				out.OnExit = append([]string(nil), ov.OnExit...)
-			}
+			replace(&out.Launch, ov.Launch)
+			replace(&out.Quit, ov.Quit)
+			replace(&out.URLs, ov.URLs)
+			replace(&out.Run, ov.Run)
+			replace(&out.OnExit, ov.OnExit)
 		}
 	}
 	// An app cannot be both launched and quit: launching wins.
@@ -348,4 +347,33 @@ func appendUnique(dst []string, items ...string) []string {
 		dst = append(dst, it)
 	}
 	return dst
+}
+
+// mergeList appends items to dst. An explicitly empty list (`urls = []`)
+// clears everything inherited.
+func mergeList(dst, items []string, unique bool) []string {
+	if items != nil && len(items) == 0 {
+		return nil
+	}
+	if unique {
+		return appendUnique(dst, items...)
+	}
+	return append(dst, items...)
+}
+
+func removeApps(list, remove []string) []string {
+	if len(remove) == 0 {
+		return list
+	}
+	drop := map[string]bool{}
+	for _, r := range remove {
+		drop[strings.ToLower(r)] = true
+	}
+	out := list[:0:0]
+	for _, l := range list {
+		if !drop[strings.ToLower(l)] {
+			out = append(out, l)
+		}
+	}
+	return out
 }

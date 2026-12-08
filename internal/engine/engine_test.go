@@ -99,7 +99,7 @@ func TestFailuresDoNotAbort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Failed != 2 || res.OK() {
+	if res.Failed != 1 || res.Unsupported != 1 || res.OK() {
 		t.Fatalf("res = %+v", res)
 	}
 	// Later steps still ran.

@@ -86,7 +86,7 @@ var noiseProcesses = map[string]bool{
 	"pipewire-pulse": true, "wireplumber": true, "pulseaudio": true, "gvfsd": true,
 	"at-spi-bus-laun": true, "at-spi2-registr": true, "xdg-desktop-por": true,
 	"xdg-document-po": true, "xdg-permission-": true, "gnome-keyring-d": true,
-	"modeswitch": true, "tmux: server": true, "(sd-pam)": true, "sleep": true,
+	"modeswitch": true, "tmux: server": true, "(sd-pam)": true,
 	"kworker": true, "ps": true, "cat": true, "less": true,
 }
 

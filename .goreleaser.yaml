@@ -1,0 +1,53 @@
+version: 2
+
+project_name: modeswitch
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./...
+
+builds:
+  - main: ./cmd/modeswitch
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w
+      - -X github.com/ozkurtomer/modeswitch/internal/cli.Version={{.Version}}
+      - -X github.com/ozkurtomer/modeswitch/internal/cli.Commit={{.ShortCommit}}
+      - -X github.com/ozkurtomer/modeswitch/internal/cli.Date={{.Date}}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files: [README.md, LICENSE, examples/profiles.toml]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:", "^chore:"]
+
+# Publishes to github.com/ozkurtomer/homebrew-tap (create that repo once and
+# add a HOMEBREW_TAP_GITHUB_TOKEN secret with write access to it).
+homebrew_casks:
+  - name: modeswitch
+    repository:
+      owner: ozkurtomer
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/ozkurtomer/modeswitch
+    description: Switch your whole desktop between work, focus, meeting and chill modes
+    license: MIT
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/modeswitch"]
+          end

@@ -1,0 +1,6 @@
+/modeswitch
+/bin/
+/dist/
+*.exe
+coverage.out
+.DS_Store

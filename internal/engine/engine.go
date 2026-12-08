@@ -71,7 +71,9 @@ type Reporter interface {
 // Result summarises an execution.
 type Result struct {
 	Done, Failed, Skipped int
-	Errors                []error
+	// Unsupported counts steps the OS cannot do (warnings, not failures).
+	Unsupported int
+	Errors      []error
 }
 
 // OK reports whether every step succeeded.
@@ -139,7 +141,7 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 	// 3. Quit distractions.
 	for _, app := range prof.Quit {
 		a := Action{Kind: KindQuit, Target: app}
-		if known && !platform.ContainsApp(running, app) {
+		if known && !platform.IsRunning(e.P, running, app) {
 			a.Skip, a.Reason = true, "not running"
 		}
 		plan.Actions = append(plan.Actions, a)
@@ -148,7 +150,7 @@ func (e *Engine) Plan(ctx context.Context, mode string) (*Plan, error) {
 	// 4. Launch apps.
 	for _, app := range prof.Launch {
 		a := Action{Kind: KindLaunch, Target: app}
-		if known && platform.ContainsApp(running, app) {
+		if known && platform.IsRunning(e.P, running, app) {
 			a.Skip, a.Reason = true, "already running"
 		}
 		plan.Actions = append(plan.Actions, a)
@@ -237,14 +239,14 @@ func (e *Engine) BackPlan(ctx context.Context) (*Plan, error) {
 	}
 	for _, app := range cur.Launched {
 		a := Action{Kind: KindQuit, Target: app}
-		if known && !platform.ContainsApp(running, app) {
+		if known && !platform.IsRunning(e.P, running, app) {
 			a.Skip, a.Reason = true, "already closed"
 		}
 		plan.Actions = append(plan.Actions, a)
 	}
 	for _, app := range cur.Quit {
 		a := Action{Kind: KindLaunch, Target: app}
-		if known && platform.ContainsApp(running, app) {
+		if known && platform.IsRunning(e.P, running, app) {
 			a.Skip, a.Reason = true, "already running"
 		}
 		plan.Actions = append(plan.Actions, a)
@@ -311,14 +313,15 @@ func (e *Engine) execute(ctx context.Context, actions []Action, dryRun bool, onS
 		case KindRun, KindExitHook:
 			note, err = e.runHook(ctx, a.Target)
 		}
+		if errors.Is(err, platform.ErrUnsupported) {
+			res.Unsupported++
+			e.report("warn", verb, a.Label(), err.Error())
+			continue
+		}
 		if err != nil {
 			res.Failed++
 			res.Errors = append(res.Errors, fmt.Errorf("%s %s: %w", verb, a.Label(), err))
-			status := "fail"
-			if errors.Is(err, platform.ErrUnsupported) {
-				status = "warn"
-			}
-			e.report(status, verb, a.Label(), err.Error())
+			e.report("fail", verb, a.Label(), err.Error())
 			continue
 		}
 		res.Done++

@@ -1,0 +1,88 @@
+# ~/.config/modeswitch/profiles.toml
+# Every [profiles.<name>] table becomes a command:  modeswitch <name>
+
+[settings]
+browser = ""                  # "" = system default, or "Firefox", "Google Chrome", "brave"...
+quit_grace_seconds = 5        # apps get this long to close (and ask to save your work)
+force_quit = false            # never kill apps unless you opt in
+command_timeout_seconds = 60  # per run / on_exit command
+# shell = "zsh"               # defaults to $SHELL (Unix) or cmd (Windows; "powershell" works too)
+
+# macOS: Focus / Do Not Disturb is toggled with two Shortcuts you create once.
+macos_dnd_on_shortcut = "modeswitch-dnd-on"
+macos_dnd_off_shortcut = "modeswitch-dnd-off"
+
+# ─────────────────────────────────────────────────────────────── base
+# A hidden-ish parent profile. Others inherit from it with `extends`.
+[profiles.calm]
+icon = "🧘"
+description = "Shared rules: no games, no chat noise"
+quit = ["Discord", "Steam", "Telegram"]
+
+# ─────────────────────────────────────────────────────────────── work
+[profiles.work]
+extends = "calm"
+icon = "💼"
+description = "Deep work: editor, terminal, team chat"
+dnd = true
+launch = ["Visual Studio Code", "iTerm", "Slack"]
+urls = [
+  "https://github.com/pulls",
+  "https://linear.app",
+  "https://calendar.google.com",
+]
+run = [
+  "docker compose -f ~/code/api/docker-compose.yml up -d",
+  "osascript -e 'set volume output volume 30'",
+]
+on_exit = ["docker compose -f ~/code/api/docker-compose.yml stop"]
+
+# Same profile, different app names per OS.
+[profiles.work.os.linux]
+launch = ["code", "gnome-terminal", "slack"]
+run = [
+  "docker compose -f ~/code/api/docker-compose.yml up -d",
+  "pactl set-sink-volume @DEFAULT_SINK@ 30%",
+]
+
+[profiles.work.os.windows]
+launch = ["code", "wt", "slack"]
+run = ["docker compose -f %USERPROFILE%\\code\\api\\docker-compose.yml up -d"]
+
+# ─────────────────────────────────────────────────────────────── focus
+[profiles.focus]
+extends = "work"
+icon = "🎯"
+description = "Work, minus Slack. Phone face down."
+quit = ["Slack", "Mail"]
+urls = []
+
+# ─────────────────────────────────────────────────────────────── meeting
+[profiles.meeting]
+icon = "🎥"
+description = "Camera on, notifications off, music paused"
+dnd = true
+launch = ["zoom.us", "Notion"]
+quit = ["Spotify", "Steam"]
+urls = ["https://calendar.google.com"]
+run = ["osascript -e 'set volume output volume 60'"]
+
+[profiles.meeting.os.linux]
+launch = ["zoom", "notion-app"]
+quit = ["spotify", "steam"]
+run = ["pactl set-sink-volume @DEFAULT_SINK@ 60%"]
+
+# ─────────────────────────────────────────────────────────────── chill
+[profiles.chill]
+icon = "🎮"
+description = "Off the clock: music, friends and games"
+dnd = false
+launch = ["Spotify", "Discord", "Steam"]
+quit = ["Slack", "Visual Studio Code", "zoom.us"]
+urls = ["https://www.youtube.com"]
+run = ["osascript -e 'set volume output volume 70'"]
+
+[profiles.chill.os.linux]
+launch = ["spotify", "discord", "steam"]
+quit = ["slack", "code", "zoom"]
+run = ["pactl set-sink-volume @DEFAULT_SINK@ 70%"]

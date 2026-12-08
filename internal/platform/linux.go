@@ -108,11 +108,24 @@ func (l *linux) LaunchApp(ctx context.Context, app string) error {
 	return cmd.Process.Release()
 }
 
+// procName turns a launch command ("code --new-window") into the process
+// name to look for ("code").
+func procName(app string) string {
+	if f := strings.Fields(app); len(f) > 0 {
+		return filepath.Base(f[0])
+	}
+	return app
+}
+
+// Matches implements Matcher.
+func (l *linux) Matches(running, app string) bool { return SameApp(running, procName(app)) }
+
 func (l *linux) pidsOf(app string) []int {
 	procs, _ := userProcs()
+	name := procName(app)
 	var pids []int
 	for _, p := range procs {
-		if SameApp(p.comm, app) {
+		if SameApp(p.comm, app) || SameApp(p.comm, name) {
 			pids = append(pids, p.pid)
 		}
 	}

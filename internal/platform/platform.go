@@ -82,6 +82,23 @@ func NormalizeApp(s string) string {
 	return s
 }
 
+// Matcher is optionally implemented by backends whose launch entries are
+// commands rather than app names (Linux: "code --new-window" runs as "code").
+type Matcher interface {
+	Matches(running, app string) bool
+}
+
+// IsRunning checks app against a running list using the backend's matcher.
+func IsRunning(p Platform, running []string, app string) bool {
+	m, ok := p.(Matcher)
+	for _, r := range running {
+		if SameApp(r, app) || ok && m.Matches(r, app) {
+			return true
+		}
+	}
+	return false
+}
+
 // ContainsApp reports whether list contains app (using SameApp).
 func ContainsApp(list []string, app string) bool {
 	for _, l := range list {
