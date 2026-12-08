@@ -1,0 +1,17 @@
+# Pomodoro: 25 focused minutes, then everything comes back.
+# Install:  modeswitch profile add pomodoro
+# Use:      modeswitch pomodoro --for 25m
+
+[profiles.pomodoro]
+icon = "🍅"
+description = "25-minute sprint — run it with --for 25m"
+dnd = true
+quit = ["Slack", "Discord", "Telegram", "Mail"]
+spotify = "spotify:playlist:37i9dQZF1DWZeKCadgRdKQ"
+slack = { text = "Pomodoro 🍅 back in 25", emoji = ":tomato:", expire_minutes = 25 }
+
+[profiles.pomodoro.os.linux]
+quit = ["slack", "discord", "telegram-desktop", "thunderbird"]
+
+[profiles.pomodoro.os.windows]
+quit = ["slack", "Discord", "Telegram", "olk"]

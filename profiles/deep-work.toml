@@ -1,0 +1,32 @@
+# Deep work: one editor, one terminal, zero chat.
+# Install:  modeswitch profile add deep-work
+
+[profiles.deep-work]
+icon = "🧠"
+description = "Editor + terminal side by side, every chat app closed"
+dnd = true
+launch = ["Visual Studio Code", "Terminal"]
+quit = ["Slack", "Discord", "Telegram", "WhatsApp", "Mail"]
+slack = { text = "Deep work — replies later", emoji = ":brain:", expire_minutes = 120 }
+
+[[profiles.deep-work.layout]]
+app = "Visual Studio Code"
+x = 0.0
+y = 0.0
+width = 0.65
+height = 1.0
+
+[[profiles.deep-work.layout]]
+app = "Terminal"
+x = 0.65
+y = 0.0
+width = 0.35
+height = 1.0
+
+[profiles.deep-work.os.linux]
+launch = ["code", "gnome-terminal"]
+quit = ["slack", "discord", "telegram-desktop"]
+
+[profiles.deep-work.os.windows]
+launch = ["Code", "WindowsTerminal"]
+quit = ["slack", "Discord", "Telegram", "WhatsApp"]

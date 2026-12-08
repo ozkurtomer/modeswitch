@@ -1,0 +1,18 @@
+# Gaming: free the RAM, open the launcher, tell your team.
+# Install:  modeswitch profile add gaming
+
+[profiles.gaming]
+icon = "🎮"
+description = "Close work apps, open Steam + Discord"
+dnd = false
+launch = ["Steam", "Discord"]
+quit = ["Slack", "Microsoft Teams", "Zoom", "Docker Desktop", "Visual Studio Code"]
+slack = { text = "Offline", emoji = ":video_game:" }
+
+[profiles.gaming.os.linux]
+launch = ["steam", "discord"]
+quit = ["slack", "teams-for-linux", "zoom", "code"]
+
+[profiles.gaming.os.windows]
+launch = ["steam", "Discord"]
+quit = ["slack", "ms-teams", "Zoom", "Docker Desktop", "Code"]

@@ -1,0 +1,16 @@
+# Presentation: a clean screen nobody will be embarrassed by.
+# Install:  modeswitch profile add presentation
+
+[profiles.presentation]
+icon = "🎤"
+description = "Hide chats and mail, silence notifications, open your slides"
+dnd = true
+quit = ["Slack", "Discord", "Telegram", "WhatsApp", "Messages", "Mail", "Spotify"]
+urls = ["https://docs.google.com/presentation/"]
+slack = { text = "Presenting", emoji = ":microphone:", expire_minutes = 90 }
+
+[profiles.presentation.os.linux]
+quit = ["slack", "discord", "telegram-desktop", "thunderbird", "spotify"]
+
+[profiles.presentation.os.windows]
+quit = ["slack", "Discord", "Telegram", "WhatsApp", "olk", "Spotify"]

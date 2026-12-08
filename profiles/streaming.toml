@@ -1,0 +1,26 @@
+# Streaming: OBS up, chat visible, private apps gone.
+# Install:  modeswitch profile add streaming
+
+[profiles.streaming]
+icon = "🔴"
+description = "OBS + stream chat, personal apps closed"
+dnd = true
+launch = ["OBS"]
+quit = ["Mail", "Messages", "WhatsApp", "Telegram", "Slack"]
+urls = ["https://dashboard.twitch.tv/stream-manager"]
+slack = { text = "Live now", emoji = ":red_circle:" }
+
+[[profiles.streaming.layout]]
+app = "OBS"
+x = 0.0
+y = 0.0
+width = 0.75
+height = 1.0
+
+[profiles.streaming.os.linux]
+launch = ["obs"]
+quit = ["thunderbird", "telegram-desktop", "slack"]
+
+[profiles.streaming.os.windows]
+launch = ["obs64"]
+quit = ["olk", "WhatsApp", "Telegram", "slack"]

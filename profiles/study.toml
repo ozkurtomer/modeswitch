@@ -1,0 +1,14 @@
+# Study: notes, a timer-friendly playlist, no social feeds.
+# Install:  modeswitch profile add study
+
+[profiles.study]
+icon = "📚"
+description = "Notes app + lo-fi, games and chats closed"
+dnd = true
+launch = ["Obsidian"]
+quit = ["Discord", "Steam", "Telegram", "WhatsApp"]
+spotify = "spotify:playlist:37i9dQZF1DWWQRwui0ExPn"
+
+[profiles.study.os.linux]
+launch = ["obsidian"]
+quit = ["discord", "steam", "telegram-desktop"]
