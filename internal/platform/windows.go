@@ -1,0 +1,111 @@
+//go:build windows
+
+package platform
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+type windows struct {
+	opts Options
+	run  runner
+}
+
+// New returns the backend for the current OS.
+func New(opts Options) Platform { return &windows{opts: opts, run: execRun} }
+
+func (w *windows) Name() string { return "Windows" }
+
+// RunningApps prefers processes that own a visible window (what users think
+// of as "apps") and falls back to the full tasklist.
+func (w *windows) RunningApps(ctx context.Context) ([]string, error) {
+	out, err := w.run(ctx, "powershell", "-NoProfile", "-Command",
+		`Get-Process | Where-Object { $_.MainWindowTitle } | Select-Object -ExpandProperty ProcessName`)
+	if err == nil {
+		var apps []string
+		for _, l := range strings.Split(out, "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				apps = append(apps, l)
+			}
+		}
+		return dedupeSorted(apps), nil
+	}
+	return w.allProcesses(ctx)
+}
+
+func (w *windows) allProcesses(ctx context.Context) ([]string, error) {
+	out, err := w.run(ctx, "tasklist", "/FO", "CSV", "/NH")
+	if err != nil {
+		return nil, err
+	}
+	return parseTasklistCSV(out), nil
+}
+
+func (w *windows) LaunchApp(ctx context.Context, app string) error {
+	// `start` resolves App Paths (e.g. "chrome", "code") and full paths.
+	_, err := w.run(ctx, "cmd", "/C", "start", "", expand(app))
+	return err
+}
+
+func image(app string) string {
+	if strings.HasSuffix(strings.ToLower(app), ".exe") {
+		return app
+	}
+	return app + ".exe"
+}
+
+func (w *windows) QuitApp(ctx context.Context, app string, grace time.Duration, force bool) error {
+	// Without /F taskkill sends WM_CLOSE, which lets apps close gracefully.
+	_, _ = w.run(ctx, "taskkill", "/IM", image(app))
+	gone := waitGone(ctx, grace, func() bool {
+		procs, err := w.allProcesses(ctx)
+		return err == nil && ContainsApp(procs, app)
+	})
+	if gone {
+		return nil
+	}
+	if force {
+		_, err := w.run(ctx, "taskkill", "/F", "/IM", image(app))
+		return err
+	}
+	return fmt.Errorf("%s did not quit within %s", app, grace)
+}
+
+func (w *windows) OpenURL(ctx context.Context, url, browser string) error {
+	if browser != "" {
+		_, err := w.run(ctx, "cmd", "/C", "start", "", browser, url)
+		return err
+	}
+	_, err := w.run(ctx, "rundll32", "url.dll,FileProtocolHandler", url)
+	return err
+}
+
+// Windows exposes no supported API for Focus Assist / DND.
+func (w *windows) DND(ctx context.Context) (bool, error) { return false, ErrUnsupported }
+
+func (w *windows) SetDND(ctx context.Context, on bool) error {
+	return fmt.Errorf("%w: Windows has no public Focus Assist API; use a run hook", ErrUnsupported)
+}
+
+func (w *windows) Shell(ctx context.Context, command string) (string, error) {
+	switch strings.ToLower(w.opts.Shell) {
+	case "powershell", "pwsh":
+		return w.run(ctx, w.opts.Shell, "-NoProfile", "-Command", command)
+	case "":
+		return w.run(ctx, "cmd", "/C", command)
+	default:
+		return w.run(ctx, w.opts.Shell, "-c", command)
+	}
+}
+
+func (w *windows) Doctor(ctx context.Context) []Check {
+	return []Check{
+		check("list apps", "powershell", "via Get-Process"),
+		check("quit apps", "taskkill", "via taskkill"),
+		{Name: "launch / open URLs", OK: true, Info: "via start / url.dll"},
+		{Name: "Do Not Disturb", OK: false, Info: "no public API; use a run hook"},
+	}
+}
