@@ -1,0 +1,18 @@
+# Shutdown: end the workday on purpose.
+# Install:  modeswitch profile add shutdown
+# Schedule it:  [[schedule]] mode = "shutdown"  at = "18:30"  days = ["mon","tue","wed","thu","fri"]
+
+[profiles.shutdown]
+icon = "🌙"
+description = "Close every work app, stop dev containers, notifications back on"
+dnd = false
+quit = ["Visual Studio Code", "Slack", "Microsoft Teams", "Mail", "Docker", "Terminal"]
+run = ["docker stop $(docker ps -q) 2>/dev/null || true"]
+slack = { text = "Done for today", emoji = ":crescent_moon:", expire_minutes = 840 }
+
+[profiles.shutdown.os.linux]
+quit = ["code", "slack", "teams-for-linux", "thunderbird"]
+
+[profiles.shutdown.os.windows]
+quit = ["Code", "slack", "ms-teams", "olk", "Docker Desktop"]
+run = ["powershell -NoProfile -Command \"docker ps -q | ForEach-Object { docker stop $_ }\""]

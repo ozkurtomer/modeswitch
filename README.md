@@ -343,7 +343,7 @@ modeswitch profile add streaming --as live # install under another name
 modeswitch profile add ./my-mode.toml      # or from a file / URL
 ```
 
-`deep-work` · `pomodoro` · `presentation` · `streaming` · `study` · `gaming` — [share yours](profiles/README.md)!
+`deep-work` · `pomodoro` · `meeting` · `writing` · `shutdown` · `presentation` · `streaming` · `study` · `gaming` — [share yours](profiles/README.md)!
 
 ## Menu bar & picker
 

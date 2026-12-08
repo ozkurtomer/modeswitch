@@ -1,0 +1,26 @@
+# Writing: one document, no browser rabbit holes.
+# Install:  modeswitch profile add writing
+
+[profiles.writing]
+icon = "✍️"
+description = "Distraction-free writing — editor full screen, browsers and chats closed"
+dnd = true
+launch = ["Obsidian"]
+quit = ["Safari", "Google Chrome", "Firefox", "Slack", "Discord", "Telegram", "Mail"]
+spotify = "spotify:playlist:37i9dQZF1DWZeKCadgRdKQ"
+slack = { text = "Writing — offline for a bit", emoji = ":writing_hand:", expire_minutes = 90 }
+
+[[profiles.writing.layout]]
+app = "Obsidian"
+x = 0.15
+y = 0.0
+width = 0.7
+height = 1.0
+
+[profiles.writing.os.linux]
+launch = ["obsidian"]
+quit = ["firefox", "google-chrome", "slack", "discord", "telegram-desktop", "thunderbird"]
+
+[profiles.writing.os.windows]
+launch = ["Obsidian"]
+quit = ["chrome", "firefox", "msedge", "slack", "Discord", "Telegram", "olk"]

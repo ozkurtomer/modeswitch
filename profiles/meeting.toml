@@ -1,0 +1,19 @@
+# Meeting: camera-ready in one command — video app up, distractions down.
+# Install:  modeswitch profile add meeting
+# Pair it with [calendar] so it switches on by itself when a meeting starts.
+
+[profiles.meeting]
+icon = "📞"
+description = "Zoom + notes up, music and games closed, Slack says you're in a call"
+dnd = true
+launch = ["zoom.us", "Notes"]
+quit = ["Spotify", "Discord", "Steam", "Music"]
+slack = { text = "In a meeting", emoji = ":calendar:", expire_minutes = 60 }
+
+[profiles.meeting.os.linux]
+launch = ["zoom", "gnome-text-editor"]
+quit = ["spotify", "discord", "steam"]
+
+[profiles.meeting.os.windows]
+launch = ["Zoom", "notepad"]
+quit = ["Spotify", "Discord", "steam"]

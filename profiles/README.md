@@ -16,6 +16,9 @@ modeswitch profile add streaming --as live
 | 🔴 `streaming` | OBS + stream chat, personal apps closed |
 | 📚 `study` | Notes app + lo-fi, games and chats closed |
 | 🎮 `gaming` | Close work apps, open Steam + Discord |
+| 📞 `meeting` | Zoom + notes up, music and games closed, Slack says you're in a call |
+| ✍️ `writing` | Distraction-free writing: editor centred, browsers and chats closed |
+| 🌙 `shutdown` | End the workday: close work apps, stop dev containers |
 
 ## Sharing your own
 
