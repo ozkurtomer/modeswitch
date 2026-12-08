@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows
 - **Slack status** per mode, restored on `back` (`slack = { text, emoji, expire_minutes }`).
 - **Spotify:** start a playlist, album or track with `spotify = "…"`.
 - **Window layouts:** `[[profiles.<mode>.layout]]` moves and resizes windows on macOS, Linux (wmctrl) and Windows.
-- **Community profiles:** `modeswitch profile list` and `profile add <name|url|file> [--as name]`, with six profiles in `profiles/`.
+- **Community profiles:** `modeswitch profile list` and `profile add <name|url|file> [--as name]`, with nine profiles in `profiles/`: `deep-work`, `pomodoro`, `meeting`, `writing`, `shutdown`, `presentation`, `streaming`, `study`, `gaming`.
 - **Interactive picker:** `modeswitch` with no arguments (or `modeswitch pick`).
 - **Menu bar:** `modeswitch bar` for SwiftBar / xbar, `--format waybar` for Waybar.
 - `status` shows timers, what triggered the mode and whether the daemon is running; `check` lists schedules and the calendar.

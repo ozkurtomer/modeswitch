@@ -453,7 +453,7 @@ handy in CI for dotfiles repositories.`,
 				add("run", p.Run)
 				add("on_exit", p.OnExit)
 				if len(p.Layout) > 0 {
-					parts = append(parts, fmt.Sprintf("%d windows", len(p.Layout)))
+					parts = append(parts, plural(len(p.Layout), "window"))
 				}
 				if p.DND != nil {
 					parts = append(parts, "dnd "+map[bool]string{true: "on", false: "off"}[*p.DND])

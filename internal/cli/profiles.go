@@ -156,7 +156,7 @@ func (a *app) installProfile(data []byte, name string, yes bool) error {
 		a.out.KV("slack", strings.TrimSpace(p.Slack.Emoji+" "+p.Slack.Text))
 	}
 	if len(p.Layout) > 0 {
-		a.out.KV("layout", fmt.Sprintf("%d windows", len(p.Layout)))
+		a.out.KV("layout", plural(len(p.Layout), "window"))
 	}
 	if len(p.Run) > 0 {
 		a.out.KV("runs", a.out.Yellow(strings.Join(p.Run, " ; ")))
@@ -278,4 +278,11 @@ func stripSettings(data []byte) []byte {
 		}
 	}
 	return []byte(strings.TrimRight(strings.Join(out, "\n"), "\n") + "\n")
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }
